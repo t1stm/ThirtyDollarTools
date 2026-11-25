@@ -33,10 +33,8 @@ public partial class EditorInterface
 
     private readonly string _defaultTitle;
     private readonly DialogHost _dialogHost;
-    private readonly FlexPanel _gridArea;
     private readonly HintBarController _hint;
     private readonly InspectorPanel _inspector;
-    private readonly Panel _inspectorColumn;
     private readonly InstrumentWorkflow _instrumentWorkflow;
     private readonly LaneHeader _laneHeader;
     private readonly PlayfieldSettings _playfieldLook;
@@ -44,7 +42,6 @@ public partial class EditorInterface
     private readonly EditorHeaderController _header;
     private readonly SoundPicker _soundFilterPicker;
     private readonly ToolSwitch _toolSwitch;
-    private readonly Panel _trackColumn;
     private readonly TrackEditorView _trackEditor;
     private readonly TrackListPanel _trackList;
     private readonly FaithfulPalette _faithfulPalette;
@@ -71,11 +68,6 @@ public partial class EditorInterface
         OnBack = back;
         State = new EditorState { Logger = new SerilogLoggerFactory(workflow.Logger).CreateLogger("Editor") };
 
-        var sundexContext = new SundexContext(context);
-
-        // Everything the root document resolves by name has to exist before it is built:
-        // a factory tag is looked up while the tree is constructed, and an imported
-        // component name that isn't registered yet throws.
         Playback = new EditorPlayback(workflow, State);
         // Ahead of the track list, which resolves its row blips through the arrangement's palette.
         _arrangement = new ArrangementView(context, State);
@@ -105,38 +97,17 @@ public partial class EditorInterface
         _toolSwitch = new ToolSwitch(context) { OnPick = SelectTool, OnHint = SetHint };
         _toolSwitch.SetActive(State.ActiveTool);
 
-        // Built here rather than inside the factories because LaneHeader takes the
-        // ArrangementView and factories fire in document order, with <lane-header/> ahead
-        // of <arrangement-view/>.
-        // ponytail: pass-through, so the same tag used twice would reparent the one
-        // instance. Build inside the factory if a second usage site ever becomes real.
-        sundexContext.RegisterElementFactory("track-list", _ => _trackList);
-        sundexContext.RegisterElementFactory("arrangement-view", _ => _arrangement);
-        sundexContext.RegisterElementFactory("lane-header", _ => _laneHeader);
-        sundexContext.RegisterElementFactory("track-editor-view", _ => _trackEditor);
-        sundexContext.RegisterElementFactory("faithful-palette", _ => _faithfulPalette);
-        sundexContext.RegisterElementFactory("faithful-sequence", _ => _faithfulSequence);
-        sundexContext.RegisterElementFactory("sound-picker", _ => _soundFilterPicker);
-        foreach (var name in new[]
-                 {
-                     "Layout/Editor Header/EditorHeader",
-                     "Layout/Transport Section/TransportSection",
-                     "Layout/Hint Bar/HintBar",
-                     "Layout/Arrangement Panel/ArrangementPanel",
-                     "Layout/Track Editor Panel/TrackEditorPanel",
-                     "Layout/Faithful Panel/FaithfulPanel",
-                     "Layout/Inspector Shell/InspectorShell",
-                     "Dialogs/Sound Filter/SoundFilter"
-                 })
-            sundexContext.NewComponent(Markup.Load(context, $"Scenes/{name}.snx.xml"));
-
-        Component = sundexContext.NewComponent(Markup.Load(context, "Scenes/Layout/Editor Interface/EditorInterface.snx.xml"));
-        RootPanel = Component.Element as Panel ?? throw new Exception("Root panel not found");
-
-        var ids = Component.RegisteredIDs;
-        _trackColumn = (Panel)ids["track-column"];
-        _gridArea = (FlexPanel)ids["grid-area"];
-        _inspectorColumn = (Panel)ids["inspector-column"];
+        // The root document and the ones it nests assign their handles to this class's
+        // properties; the views above take the places their regions mark.
+        var sundex = new SundexContext<EditorInterface>(context, this);
+        new Markup.EditorInterface(sundex).Create();
+        Placeholder.Fill(TrackListSlot, _trackList);
+        Placeholder.Fill(LaneHeaderSlot, _laneHeader);
+        Placeholder.Fill(ArrangementSlot, _arrangement);
+        Placeholder.Fill(TrackEditorSlot, _trackEditor);
+        Placeholder.Fill(FaithfulPaletteSlot, _faithfulPalette);
+        Placeholder.Fill(FaithfulSequenceSlot, _faithfulSequence);
+        Placeholder.Fill(SoundFilterPickerSlot, _soundFilterPicker);
 
         // Every change of tool, whichever way it came, shows the new one's name for a moment.
         State.OnToolChanged += tool =>
@@ -148,20 +119,21 @@ public partial class EditorInterface
         BindLayout();
         _transport = new TransportController(Playback,
             TransportProgress, TransportElapsed, TransportTotal, TransportPlay);
-        _hint = new HintBarController(context, HintBar, HintGutter, HintLines, HintLabel, _gridArea, HeaderHeight);
+        _hint = new HintBarController(context, HintBar, HintGutter, HintLines, HintLabel, GridArea, HeaderHeight);
         _hint.SetView(LaneHeader.GutterWidth, false); // Resize re-lays it once the window size is known
-        _header = new EditorHeaderController(Header, State, _toolSwitch);
+        _header = new EditorHeaderController(this, State, _toolSwitch);
 
         // Both panels are in the markup so one pass resolves their handles; only the
         // current one stays attached. Detached before the first DrawTo, so the note editor
         // is never drawn without an opened track.
-        _gridArea.RemoveChild(TrackEditorPanel);
-        _gridArea.RemoveChild(FaithfulPanel);
+        GridArea.RemoveChild(TrackEditorPanel);
+        GridArea.RemoveChild(FaithfulPanel);
         RootPanel.RemoveChild(SoundFilterModal);
         WireSoundFilter();
 
         RootPanel.DrawTo(context);
-        _dialogHost = new DialogHost(context, RootPanel, Component.StyleSheet, workflow.Workspace.Root);
+        _dialogHost = new DialogHost(context, RootPanel,
+            sundex.LoadStyleSheet("Scenes/Layout/Editor Interface/EditorInterface.snx.ss"), workflow.Workspace.Root);
         _dialogHost.CopyText = text => _workflow.Runtime.Host.ClipboardString = text;
         _projectIo = new ProjectIO(State, _dialogHost, State.Logger, workflow.Workspace) { OnSaved = RefreshTitle };
 
@@ -261,8 +233,7 @@ public partial class EditorInterface
     public EditorPlayback Playback { get; }
 
     private Action OnBack { get; }
-    [UsedImplicitly] public SundexComponent Component { get; }
-    public Panel RootPanel { get; }
+    public Panel RootPanel { get; internal set; } = null!;
 
     /// <summary>
     ///     Scene-wide opacity, driven from 0 to 1 by the loading screen when the boot hands
@@ -275,13 +246,37 @@ public partial class EditorInterface
     private readonly ElementAlpha _alpha = new();
     private float _appliedAlpha = 1f;
 
-    /// <summary>The top bar's document; <see cref="EditorHeaderController" /> takes its handles from it.</summary>
-    public SundexComponent Header { get; set; } = null!;
+    internal Panel TrackColumn { get; set; } = null!;
+    internal FlexPanel GridArea { get; set; } = null!;
+    internal Panel InspectorColumn { get; set; } = null!;
+
+    // Where the views built in C# go: a 2.0 document can't build them (they need the state).
+    internal Region TrackListSlot { get; set; } = null!;
+    internal Region LaneHeaderSlot { get; set; } = null!;
+    internal Region ArrangementSlot { get; set; } = null!;
+    internal Region TrackEditorSlot { get; set; } = null!;
+    internal Region FaithfulPaletteSlot { get; set; } = null!;
+    internal Region FaithfulSequenceSlot { get; set; } = null!;
+    internal Region SoundFilterPickerSlot { get; set; } = null!;
+
+    // The top bar's handles; EditorHeaderController keeps them in step with the project.
+    internal Panel HeaderPanel { get; set; } = null!;
+    internal Button HeaderMenuButton { get; set; } = null!;
+    internal Label HeaderProjectName { get; set; } = null!;
+    internal Label HeaderBpm { get; set; } = null!;
+    internal Panel HeaderSaveSlot { get; set; } = null!;
+    internal Button HeaderSave { get; set; } = null!;
+    internal Panel HeaderFileSlot { get; set; } = null!;
+    internal FlexPanel HeaderFileActions { get; set; } = null!;
+    internal Button HeaderNew { get; set; } = null!;
+    internal Button HeaderOpen { get; set; } = null!;
 
     public ProgressBar TransportProgress { get; set; } = null!;
     public Label TransportElapsed { get; set; } = null!;
     public Label TransportTotal { get; set; } = null!;
     public Button TransportPlay { get; set; } = null!;
+    internal Button TransportStop { get; set; } = null!;
+    internal Button TransportBack { get; set; } = null!;
 
     public FlexPanel HintBar { get; set; } = null!;
     public Panel HintGutter { get; set; } = null!;
@@ -294,6 +289,7 @@ public partial class EditorInterface
     public TextInput SoundFilterInput { get; set; } = null!;
     public Button SoundFilterClear { get; set; } = null!;
     public Button SoundFilterDone { get; set; } = null!;
+    internal Button SoundFilterClose { get; set; } = null!;
 
     public Panel InspectorPanelElement { get; set; } = null!;
     public ScrollView InspectorRows { get; set; } = null!;
@@ -304,6 +300,7 @@ public partial class EditorInterface
     public FlexPanel TrackEditorPanel { get; set; } = null!;
     public TextInput OpenedTrackName { get; set; } = null!;
     public Button InstrumentButton { get; set; } = null!;
+    internal Button TrackEditorBack { get; set; } = null!;
 
     public FlexPanel FaithfulPanel { get; set; } = null!;
 
@@ -311,6 +308,8 @@ public partial class EditorInterface
     public FlexPanel FaithfulBody { get; set; } = null!;
 
     public TextInput FaithfulTrackName { get; set; } = null!;
+    internal Button FaithfulBack { get; set; } = null!;
+    internal Button FaithfulFollow { get; set; } = null!;
 
     /// <summary>
     ///     The playfield look the faithful views draw with: the same atlases, fonts and badge
@@ -347,8 +346,8 @@ public partial class EditorInterface
             return;
         }
 
-        _gridArea.RemoveChild(_openPanel ?? (UIElement)ArrangementPanel);
-        _gridArea.AddChild(next ?? (UIElement)ArrangementPanel);
+        GridArea.RemoveChild(_openPanel ?? (UIElement)ArrangementPanel);
+        GridArea.AddChild(next ?? (UIElement)ArrangementPanel);
         _openPanel = next;
 
         if (next == TrackEditorPanel) _trackEditor.CenterOnZero();
@@ -454,7 +453,7 @@ public partial class EditorInterface
         // otherwise only relayouts from ArrangementView.OnScrolled. DrawTo (not just
         // Layout): a row whose Visible flips true here needs its DrawSelf to run at
         // least once to ever get QueueRender'd - see Resize()'s identical comment.
-        // Only while the arrangement is attached to _gridArea, though: the note editor
+        // Only while the arrangement is attached to GridArea, though: the note editor
         // detaches it (SwapGridView) and DrawTo queues renders regardless of tree
         // attachment, so doing it unconditionally paints orphaned M/S buttons over the
         // note editor. Reopening the arrangement redraws it via AddChild's own
@@ -475,10 +474,10 @@ public partial class EditorInterface
         // The hint bar only spans the grid area - the track column and inspector run
         // full height beside it.
         var gridWidth = width - TrackColumnWidth - InspectorPanel.PanelWidth;
-        _trackColumn.Height = height - HeaderHeight;
-        _gridArea.Width = gridWidth;
-        _inspectorColumn.X = width - InspectorPanel.PanelWidth;
-        _inspectorColumn.Height = height - HeaderHeight;
+        TrackColumn.Height = height - HeaderHeight;
+        GridArea.Width = gridWidth;
+        InspectorColumn.X = width - InspectorPanel.PanelWidth;
+        InspectorColumn.Height = height - HeaderHeight;
         _hint.Resize(gridWidth, height);
         _instrumentWorkflow.FitToWindow(width, height);
         // Centred on the grid area, the view the tools act on; anchored on its own centre.

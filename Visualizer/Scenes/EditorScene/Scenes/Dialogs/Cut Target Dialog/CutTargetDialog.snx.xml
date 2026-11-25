@@ -1,14 +1,14 @@
-<sundex version="1.0">
+<sundex version="2.0" context="EditorScene.Scenes.Dialogs.CutTargetDialog">
   <style language="sundex" src="Scenes/Dialogs/Dialogs.snx.ss"/>
 
   <layout>
-    <flex id="cut-target-dialog" class="dialog-frame">
+    <flex id="cut-target-dialog" class="dialog-frame" ref="Context.Element">
       <flex class="dialog-header">
         <label class="dialog-title" value="Cut target"/>
         <!-- How many sounds the cut silences, set by CutTargetDialog.cs. -->
-        <label id="cut-count" class="dialog-subtitle" value=""/>
+        <label id="cut-count" class="dialog-subtitle" ref="Context.CountLabel" value=""/>
         <panel class="spacer"/>
-        <button id="close-button" class="icon-button">
+        <button id="close-button" class="icon-button" ref="Context.CloseButton">
           <label class="icon-button-icon" font="Lucide" value="&#xe1b2;"/>
         </button>
       </flex>
@@ -17,19 +17,19 @@
            one is picked (a click, 1-3, or picking an instrument or a sound below). The key
            chip leads its label, as KeyChip.Add puts it on a button. -->
       <flex class="cut-modes">
-        <flex id="cut-every" class="[cut-mode,track-kind-row-idle]">
+        <flex id="cut-every" class="[cut-mode,track-kind-row-idle]" ref="Context.EveryModeRow">
           <flex class="[key-chip,key-chip-on-card]">
             <label class="[key-chip-label,key-chip-label-on-quiet]" value="1"/>
           </flex>
           <label class="track-kind-name" value="Every sound"/>
         </flex>
-        <flex id="cut-whole-instrument" class="[cut-mode,track-kind-row-idle]">
+        <flex id="cut-whole-instrument" class="[cut-mode,track-kind-row-idle]" ref="Context.InstrumentModeRow">
           <flex class="[key-chip,key-chip-on-card]">
             <label class="[key-chip-label,key-chip-label-on-quiet]" value="2"/>
           </flex>
           <label class="track-kind-name" value="Instrument"/>
         </flex>
-        <flex id="cut-one-sound" class="[cut-mode,track-kind-row-idle]">
+        <flex id="cut-one-sound" class="[cut-mode,track-kind-row-idle]" ref="Context.SoundModeRow">
           <flex class="[key-chip,key-chip-on-card]">
             <label class="[key-chip-label,key-chip-label-on-quiet]" value="3"/>
           </flex>
@@ -38,27 +38,27 @@
       </flex>
 
       <flex class="cut-body">
-        <flex id="cut-instrument-column" class="cut-instruments">
+        <flex id="cut-instrument-column" class="cut-instruments" ref="Context.InstrumentColumn">
           <label class="cut-column-label" value="Instruments"/>
           <!-- CutTargetDialog.cs puts the list in - the instrument selector's, which draws each
                row's sound icons - with one row per instrument with sounds. -->
         </flex>
 
         <flex class="cut-sounds">
-          <label id="cut-sounds-label" class="cut-column-label" value="Sounds it cuts"/>
+          <label id="cut-sounds-label" class="cut-column-label" ref="Context.SoundsLabel" value="Sounds it cuts"/>
           <!-- The sounds as the faithful palette draws them; the ones the cut silences are lit.
                CutTargetDialog.cs puts the canvas in. -->
-          <scroll-view id="cut-sound-scroll"/>
-          <label id="cut-caption" class="track-kind-fact-label" value=""/>
+          <scroll-view id="cut-sound-scroll" ref="Context.SoundScroll"/>
+          <label id="cut-caption" class="track-kind-fact-label" ref="Context.CaptionLabel" value=""/>
         </flex>
       </flex>
 
       <!-- CutTargetDialog.cs puts the Esc and Enter chips on these. -->
       <flex class="dialog-actions">
-        <button id="cancel-button" class="dialog-button">
+        <button id="cancel-button" class="dialog-button" ref="Context.CancelButton">
           <label value="Cancel"/>
         </button>
-        <button id="save-button" class="dialog-button-primary">
+        <button id="save-button" class="dialog-button-primary" ref="Context.SaveButton">
           <label value="Save"/>
         </button>
       </flex>

@@ -1,12 +1,12 @@
-<sundex version="1.0">
+<sundex version="2.0" context="EditorScene.Scenes.Dialogs.TrackTypeDialog">
   <style language="sundex" src="Scenes/Dialogs/Dialogs.snx.ss"/>
 
   <layout>
-    <flex id="track-type-dialog" class="dialog-frame">
+    <flex id="track-type-dialog" class="dialog-frame" ref="Context.Element">
       <flex class="dialog-header">
         <label class="dialog-title" value="Add a track"/>
         <panel class="spacer"/>
-        <button id="close-button" class="icon-button">
+        <button id="close-button" class="icon-button" ref="Context.CloseButton">
           <label class="icon-button-icon" font="Lucide" value="&#xe1b2;"/>
         </button>
       </flex>
@@ -15,21 +15,21 @@
         <!-- The three kinds. TrackTypeDialog.cs swaps track-kind-row-idle/-selected as one is
              picked (a click, 1-3, or Up/Down). Each leads with its key, as Import's do. -->
         <flex class="track-kind-list">
-          <flex id="piano-roll-row" class="[track-kind-row,track-kind-row-selected]">
+          <flex id="piano-roll-row" class="[track-kind-row,track-kind-row-selected]" ref="Context.PianoRollKindRow">
             <flex class="[key-chip,key-chip-on-card]">
               <label class="[key-chip-label,key-chip-label-on-quiet]" value="1"/>
             </flex>
             <label class="track-kind-icon" font="Lucide" value="&#xe560;"/>
             <label class="track-kind-name" value="Piano Roll"/>
           </flex>
-          <flex id="faithful-row" class="[track-kind-row,track-kind-row-idle]">
+          <flex id="faithful-row" class="[track-kind-row,track-kind-row-idle]" ref="Context.FaithfulKindRow">
             <flex class="[key-chip,key-chip-on-card]">
               <label class="[key-chip-label,key-chip-label-on-quiet]" value="2"/>
             </flex>
             <label class="track-kind-icon" font="Lucide" value="&#xe2e0;"/>
             <label class="track-kind-name" value="Faithful"/>
           </flex>
-          <flex id="wave-row" class="[track-kind-row,track-kind-row-idle]">
+          <flex id="wave-row" class="[track-kind-row,track-kind-row-idle]" ref="Context.WaveKindRow">
             <flex class="[key-chip,key-chip-on-card]">
               <label class="[key-chip-label,key-chip-label-on-quiet]" value="3"/>
             </flex>
@@ -54,10 +54,10 @@
              TrackTypeDialog.cs keeps one preview, one facts block and one name row in their
              slots. -->
         <flex class="track-kind-details">
-          <panel id="preview-slot" class="track-kind-preview-slot"/>
+          <panel id="preview-slot" class="track-kind-preview-slot" ref="Context.PreviewSlot"/>
 
-          <flex id="facts-slot" class="track-kind-facts-slot">
-            <flex id="piano-roll-facts" class="track-kind-facts">
+          <flex id="facts-slot" class="track-kind-facts-slot" ref="Context.FactsSlot">
+            <flex id="piano-roll-facts" class="track-kind-facts" ref="Context.PianoRollFacts">
               <flex class="track-kind-fact">
                 <panel class="track-kind-fact-dot"/>
                 <label class="track-kind-fact-label" value="Notes on a bar and beat grid, any length."/>
@@ -72,7 +72,7 @@
               </flex>
             </flex>
 
-            <flex id="faithful-facts" class="track-kind-facts">
+            <flex id="faithful-facts" class="track-kind-facts" ref="Context.FaithfulFacts">
               <flex class="track-kind-fact">
                 <panel class="track-kind-fact-dot"/>
                 <label class="track-kind-fact-label" value="Every sound and action, in the order it plays."/>
@@ -88,7 +88,7 @@
             </flex>
 
             <!-- True per the export dialog's own note: a reference is played, never written. -->
-            <flex id="wave-facts" class="track-kind-facts">
+            <flex id="wave-facts" class="track-kind-facts" ref="Context.WaveFacts">
               <flex class="track-kind-fact">
                 <panel class="track-kind-fact-dot"/>
                 <label class="track-kind-fact-label" value="Plays a .wav file alongside your tracks."/>
@@ -105,13 +105,13 @@
           </flex>
 
           <flex class="track-kind-fields">
-            <flex id="name-slot" class="track-kind-name-slot">
-              <panel id="name-row" class="track-field-row">
+            <flex id="name-slot" class="track-kind-name-slot" ref="Context.NameSlot">
+              <panel id="name-row" class="track-field-row" ref="Context.NameRow">
                 <label class="[field-label,track-field-label]" value="Name"/>
-                <text-input id="name-input" class="track-field-input"/>
+                <text-input id="name-input" class="track-field-input" ref="Context.NameInput"/>
               </panel>
               <!-- A wave track is named after its file (EditorState.AddWaveTrack). -->
-              <panel id="wave-name-row" class="track-field-row">
+              <panel id="wave-name-row" class="track-field-row" ref="Context.WaveNameRow">
                 <label class="[field-label,track-field-label]" value="Name"/>
                 <label class="track-field-note" value="Taken from the file you pick."/>
               </panel>
@@ -119,7 +119,7 @@
             <panel class="track-field-row">
               <label class="[field-label,track-field-label]" value="Color"/>
               <!-- One swatch per clip palette entry plus the default, built in code. -->
-              <flex id="color-swatches" class="track-swatches"/>
+              <flex id="color-swatches" class="track-swatches" ref="Context.Swatches"/>
             </panel>
           </flex>
         </flex>
@@ -128,10 +128,10 @@
       <!-- TrackTypeDialog.cs puts the Esc and Enter chips on these, and names the action
            after the picked kind. -->
       <flex class="dialog-actions">
-        <button id="cancel-button" class="dialog-button">
+        <button id="cancel-button" class="dialog-button" ref="Context.CancelButton">
           <label value="Cancel"/>
         </button>
-        <button id="add-button" class="dialog-button-primary">
+        <button id="add-button" class="dialog-button-primary" ref="Context.AddButton">
           <label value="Add Piano Roll"/>
         </button>
       </flex>

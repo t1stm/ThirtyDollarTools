@@ -25,6 +25,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The dialog documents, which DialogHostTests reads as text: the editor compiles its
+         markup in rather than shipping it. -->
+    <EmbeddedResource Include="..\EditorScene\Scenes\Dialogs\**\*.snx.xml" LinkBase="Dialogs"/>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\EditorScene\EditorScene.csproj"/>
     <!-- for the shared UIContext mocks (MockFontProvider and friends) -->
     <PackageReference Include="Sundex.Testing" Version="$(SundexVersion)"/>

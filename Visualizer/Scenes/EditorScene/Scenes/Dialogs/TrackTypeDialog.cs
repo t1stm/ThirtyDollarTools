@@ -8,9 +8,9 @@ using Sundex.Components.Abstractions;
 using Sundex.Components.Inputs;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
+using Sundex.Markup;
 using ThirtyDollarConverter.Editor;
 using ThirtyDollarConverter.Parser;
-using EditorScene.Scenes.Components;
 
 namespace EditorScene.Scenes.Dialogs;
 
@@ -28,14 +28,9 @@ public sealed class TrackTypeDialog
     private readonly Label _check;
     private readonly FaithfulPreview _faithful;
     private readonly FlexPanel[] _facts;
-    private readonly Panel _factsSlot;
-    private readonly Panel _nameRow;
-    private readonly Panel _nameSlot;
     private readonly UIElement[] _previews;
-    private readonly Panel _previewSlot;
     private readonly FlexPanel[] _rows;
     private readonly FlexPanel[] _swatches;
-    private readonly Panel _waveNameRow;
 
     /// <param name="context">The editor's UI context.</param>
     /// <param name="store">The sound atlases, for the faithful preview's icons.</param>
@@ -43,29 +38,9 @@ public sealed class TrackTypeDialog
     /// <param name="defaultColor">The fill of a track with no color of its own.</param>
     public TrackTypeDialog(UIContext context, AtlasStore store, IReadOnlyList<Vector4> palette, Vector4 defaultColor)
     {
-        var component = Markup.Build(context, "Scenes/Dialogs/Track Type Dialog/TrackTypeDialog.snx.xml");
-        Element = component.GetID<FlexPanel>("track-type-dialog");
-        NameInput = component.GetID<TextInput>("name-input");
-        AddButton = component.GetID<Button>("add-button");
-        CancelButton = component.GetID<Button>("cancel-button");
-        CloseButton = component.GetID<Button>("close-button");
-        _previewSlot = component.GetID<Panel>("preview-slot");
-        _factsSlot = component.GetID<Panel>("facts-slot");
-        _nameSlot = component.GetID<Panel>("name-slot");
-        _nameRow = component.GetID<Panel>("name-row");
-        _waveNameRow = component.GetID<Panel>("wave-name-row");
-        _rows =
-        [
-            component.GetID<FlexPanel>("piano-roll-row"),
-            component.GetID<FlexPanel>("faithful-row"),
-            component.GetID<FlexPanel>("wave-row")
-        ];
-        _facts =
-        [
-            component.GetID<FlexPanel>("piano-roll-facts"),
-            component.GetID<FlexPanel>("faithful-facts"),
-            component.GetID<FlexPanel>("wave-facts")
-        ];
+        new Markup.TrackTypeDialog(new SundexContext<TrackTypeDialog>(context, this)).Create();
+        _rows = [PianoRollKindRow, FaithfulKindRow, WaveKindRow];
+        _facts = [PianoRollFacts, FaithfulFacts, WaveFacts];
 
         _faithful = new FaithfulPreview(context, store);
         _previews = [TrackKindPreview.PianoRoll(context), _faithful, TrackKindPreview.Wave(context)];
@@ -81,29 +56,41 @@ public sealed class TrackTypeDialog
         }
 
         // The swatches: the default fill, then the palette - TrackColorDialog's set and order.
-        var swatches = component.GetID<FlexPanel>("color-swatches");
         _swatches = [.. new[] { defaultColor }.Concat(palette).Select((color, i) => Swatch(context, color, i))];
-        foreach (var swatch in _swatches) swatches.AddChild(swatch);
+        foreach (var swatch in _swatches) Swatches.AddChild(swatch);
         _check = new Label(context, Icons.Check, Icons.Font) { Classes = ["track-swatch-check"] };
         _swatches[0].AddChild(_check);
 
         // The markup holds every kind's parts; keep the Piano Roll's, which Kind starts at.
-        Show(_previewSlot, _previews[0]);
-        Show(_factsSlot, _facts[0]);
-        Show(_nameSlot, _nameRow);
+        Show(PreviewSlot, _previews[0]);
+        Show(FactsSlot, _facts[0]);
+        Show(NameSlot, NameRow);
     }
 
     /// <summary>The dialog's root - what the owner mounts into a ModalLayer.</summary>
-    public FlexPanel Element { get; }
+    public FlexPanel Element { get; internal set; } = null!;
 
     /// <summary>The new track's name. Not used for a wave track, which takes its file's.</summary>
-    public TextInput NameInput { get; }
+    public TextInput NameInput { get; internal set; } = null!;
 
     /// <summary>Adds the picked kind; its label names it.</summary>
-    public Button AddButton { get; }
+    public Button AddButton { get; internal set; } = null!;
 
-    public Button CancelButton { get; }
-    public Button CloseButton { get; }
+    public Button CancelButton { get; internal set; } = null!;
+    public Button CloseButton { get; internal set; } = null!;
+
+    internal FlexPanel PianoRollKindRow { get; set; } = null!;
+    internal FlexPanel FaithfulKindRow { get; set; } = null!;
+    internal FlexPanel WaveKindRow { get; set; } = null!;
+    internal Panel PreviewSlot { get; set; } = null!;
+    internal Panel FactsSlot { get; set; } = null!;
+    internal FlexPanel PianoRollFacts { get; set; } = null!;
+    internal FlexPanel FaithfulFacts { get; set; } = null!;
+    internal FlexPanel WaveFacts { get; set; } = null!;
+    internal Panel NameSlot { get; set; } = null!;
+    internal Panel NameRow { get; set; } = null!;
+    internal Panel WaveNameRow { get; set; } = null!;
+    internal FlexPanel Swatches { get; set; } = null!;
 
     /// <summary>The picked kind: marks its row, shows its preview and facts, and names the action.</summary>
     public TrackKind Kind
@@ -122,9 +109,9 @@ public sealed class TrackTypeDialog
                 _rows[i].SetClass("track-kind-row-selected", i == index);
             }
 
-            Show(_previewSlot, _previews[index]);
-            Show(_factsSlot, _facts[index]);
-            Show(_nameSlot, value == TrackKind.Wave ? _waveNameRow : _nameRow);
+            Show(PreviewSlot, _previews[index]);
+            Show(FactsSlot, _facts[index]);
+            Show(NameSlot, value == TrackKind.Wave ? WaveNameRow : NameRow);
             AddButton.Value = value switch
             {
                 TrackKind.Faithful => "Add Faithful",

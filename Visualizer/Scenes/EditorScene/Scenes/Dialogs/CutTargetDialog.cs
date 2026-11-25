@@ -7,6 +7,7 @@ using Sundex.Components.Abstractions.Values;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
 using Sundex.Components.Scroll;
+using Sundex.Markup;
 using ThirtyDollarConverter.Editor;
 using ThirtyDollarConverter.Parser;
 using ThirtyDollarConverter.Parser.Custom_Events;
@@ -50,13 +51,10 @@ public sealed class CutTargetDialog
     /// <summary>Longest instrument name a row shows - a 310 px row at 13 px text, icons before it and count after.</summary>
     private const int NameLimit = 28;
 
-    private readonly Label _caption;
-    private readonly Label _count;
     private readonly IReadOnlyList<Instrument> _instruments;
     private readonly InstrumentEditor.SoundList _list;
     private readonly FlexPanel[] _modeRows;
     private readonly List<(Instrument Instrument, FlexPanel Row)> _rows = [];
-    private readonly Label _soundsLabel;
     private readonly EventCanvas? _tiles;
     private readonly IReadOnlyList<string> _trackSounds;
 
@@ -65,8 +63,6 @@ public sealed class CutTargetDialog
 
     /// <summary>What the sounds card shows while the target has no sounds to show; in its scroll view only then.</summary>
     private readonly FlexPanel _noSounds;
-
-    private readonly ScrollView _soundScroll;
 
     /// <param name="store">The atlases the instrument rows' icons come from.</param>
     /// <param name="instruments">The project's instruments; the ones with no sounds are left out.</param>
@@ -78,26 +74,14 @@ public sealed class CutTargetDialog
         IReadOnlyList<string> trackSounds, FaithfulItem cut, IReadOnlyDictionary<string, Sound>? sounds = null,
         PlayfieldSettings? look = null)
     {
-        var component = Markup.Build(context, "Scenes/Dialogs/Cut Target Dialog/CutTargetDialog.snx.xml");
-        Element = component.GetID<FlexPanel>("cut-target-dialog");
-        CloseButton = component.GetID<Button>("close-button");
-        CancelButton = component.GetID<Button>("cancel-button");
-        SaveButton = component.GetID<Button>("save-button");
-        _count = component.GetID<Label>("cut-count");
-        _caption = component.GetID<Label>("cut-caption");
-        _soundsLabel = component.GetID<Label>("cut-sounds-label");
+        new Markup.CutTargetDialog(new SundexContext<CutTargetDialog>(context, this)).Create();
         _instruments = [.. instruments.Where(instrument => instrument.Sounds.Count > 0)];
         _trackSounds = trackSounds;
 
         KeyChip.Add(CancelButton, "Esc");
         KeyChip.Add(SaveButton, "Enter");
 
-        _modeRows =
-        [
-            component.GetID<FlexPanel>("cut-every"),
-            component.GetID<FlexPanel>("cut-whole-instrument"),
-            component.GetID<FlexPanel>("cut-one-sound")
-        ];
+        _modeRows = [EveryModeRow, InstrumentModeRow, SoundModeRow];
         for (var i = 0; i < _modeRows.Length; i++)
         {
             var target = (CutTarget)i;
@@ -109,7 +93,7 @@ public sealed class CutTargetDialog
         // as one batch by the list (a row, its icon strip, then the icon - the depth it queues at).
         _list = new InstrumentEditor.SoundList(context, store) { ID = "cut-instrument-list" };
         // With nothing to aim at, the column says so rather than showing an empty list.
-        component.GetID<FlexPanel>("cut-instrument-column").AddChild(_instruments.Count > 0
+        InstrumentColumn.AddChild(_instruments.Count > 0
             ? _list
             : EmptyState.Build(context, Icons.Drum, "No instruments with sounds yet."));
         foreach (var instrument in _instruments)
@@ -135,7 +119,6 @@ public sealed class CutTargetDialog
             _rows.Add((instrument, row));
         }
 
-        _soundScroll = component.GetID<ScrollView>("cut-sound-scroll");
         _noSounds = EmptyState.Build(context, Icons.VolumeX, "This track plays no sounds yet.");
 
         if (look is not null)
@@ -147,7 +130,7 @@ public sealed class CutTargetDialog
                 OnPick = index => Pick(_shown[index]),
                 IsSelected = index => Target != CutTarget.Sound || _shown[index] == Sound
             };
-            _soundScroll.AddChild(_tiles);
+            SoundScroll.AddChild(_tiles);
         }
 
         Start(cut);
@@ -155,11 +138,20 @@ public sealed class CutTargetDialog
     }
 
     /// <summary>The dialog's root - what the owner mounts into a ModalLayer.</summary>
-    public FlexPanel Element { get; }
+    public FlexPanel Element { get; internal set; } = null!;
 
-    public Button CloseButton { get; }
-    public Button CancelButton { get; }
-    public Button SaveButton { get; }
+    public Button CloseButton { get; internal set; } = null!;
+    public Button CancelButton { get; internal set; } = null!;
+    public Button SaveButton { get; internal set; } = null!;
+
+    internal Label CountLabel { get; set; } = null!;
+    internal FlexPanel EveryModeRow { get; set; } = null!;
+    internal FlexPanel InstrumentModeRow { get; set; } = null!;
+    internal FlexPanel SoundModeRow { get; set; } = null!;
+    internal FlexPanel InstrumentColumn { get; set; } = null!;
+    internal Label SoundsLabel { get; set; } = null!;
+    internal ScrollView SoundScroll { get; set; } = null!;
+    internal Label CaptionLabel { get; set; } = null!;
 
     public CutTarget Target { get; private set; }
 
@@ -333,18 +325,18 @@ public sealed class CutTargetDialog
                 : [Sound!];
 
         var silenced = Target == CutTarget.Sound ? 1 : shown.Length;
-        _count.SetTextContents(silenced == 1 ? "1 sound" : $"{silenced} sounds");
-        _soundsLabel.SetTextContents(Target == CutTarget.Every ? "Sounds in this track" : "Sounds it cuts");
-        _caption.SetTextContents(Target switch
+        CountLabel.SetTextContents(silenced == 1 ? "1 sound" : $"{silenced} sounds");
+        SoundsLabel.SetTextContents(Target == CutTarget.Every ? "Sounds in this track" : "Sounds it cuts");
+        CaptionLabel.SetTextContents(Target switch
         {
             CutTarget.Every => "Silences every sound this track plays.",
             CutTarget.Instrument => "Follows the instrument if its sounds change.",
             _ => "Silences this sound only."
         });
 
-        var stands = _noSounds.Parent == _soundScroll;
-        if (shown.Length == 0 && !stands) _soundScroll.AddChild(_noSounds);
-        else if (shown.Length > 0 && stands) _soundScroll.RemoveChild(_noSounds);
+        var stands = _noSounds.Parent == SoundScroll;
+        if (shown.Length == 0 && !stands) SoundScroll.AddChild(_noSounds);
+        else if (shown.Length > 0 && stands) SoundScroll.RemoveChild(_noSounds);
 
         if (_tiles is null) return;
         if (!shown.SequenceEqual(_shown))

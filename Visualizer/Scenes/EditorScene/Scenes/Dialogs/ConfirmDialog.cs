@@ -1,7 +1,7 @@
 using Sundex.Components.Abstractions;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
-using EditorScene.Scenes.Components;
+using Sundex.Markup;
 
 namespace EditorScene.Scenes.Dialogs;
 
@@ -21,13 +21,10 @@ public sealed class ConfirmDialog
     public ConfirmDialog(UIContext context, string title, string message, string confirmLabel = "Delete",
         string confirmClass = "dialog-button-danger")
     {
-        var component = Markup.Build(context, "Scenes/Dialogs/Confirm Dialog/ConfirmDialog.snx.xml");
-        Element = component.GetID<FlexPanel>("confirm-dialog");
-        ConfirmButton = component.GetID<Button>("confirm-button");
-        CancelButton = component.GetID<Button>("cancel-button");
+        new Markup.ConfirmDialog(new SundexContext<ConfirmDialog>(context, this)).Create();
 
-        component.GetID<Label>("title-label").SetTextContents(title);
-        component.GetID<Label>("message-label").SetTextContents(message);
+        TitleLabel.SetTextContents(title);
+        MessageLabel.SetTextContents(message);
         ConfirmButton.Label.SetTextContents(confirmLabel);
         ConfirmButton.SetClass(confirmClass, true);
 
@@ -37,8 +34,11 @@ public sealed class ConfirmDialog
     }
 
     /// <summary>The dialog's root - what the owner mounts into a ModalLayer.</summary>
-    public FlexPanel Element { get; }
+    public FlexPanel Element { get; internal set; } = null!;
 
-    public Button ConfirmButton { get; }
-    public Button CancelButton { get; }
+    public Button ConfirmButton { get; internal set; } = null!;
+    public Button CancelButton { get; internal set; } = null!;
+
+    internal Label TitleLabel { get; set; } = null!;
+    internal Label MessageLabel { get; set; } = null!;
 }

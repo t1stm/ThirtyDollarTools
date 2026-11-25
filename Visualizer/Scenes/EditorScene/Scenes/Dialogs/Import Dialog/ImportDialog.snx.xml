@@ -1,17 +1,17 @@
-<sundex version="1.0">
+<sundex version="2.0" context="EditorScene.Scenes.Dialogs.ImportDialog">
   <style language="sundex" src="Scenes/Dialogs/Dialogs.snx.ss"/>
 
   <layout>
-    <flex id="import-dialog" class="dialog-frame">
+    <flex id="import-dialog" class="dialog-frame" ref="Context.Element">
       <flex class="dialog-header">
         <label class="dialog-title" value="Import"/>
         <!-- The dropped file's base name, set by ImportDialog.cs, and what it is. -->
-        <label id="file-label" class="dialog-subtitle" value=""/>
+        <label id="file-label" class="dialog-subtitle" ref="Context.FileLabel" value=""/>
         <flex class="info-chip">
           <label class="info-chip-label" value="TDW sequence"/>
         </flex>
         <panel class="spacer"/>
-        <button id="close-button" class="icon-button">
+        <button id="close-button" class="icon-button" ref="Context.CloseButton">
           <label class="icon-button-icon" font="Lucide" value="&#xe1b2;"/>
         </button>
       </flex>
@@ -23,21 +23,21 @@
              or Up/Down). Faithful comes first and is picked: it keeps the file as written. The
              key chip leads, as on the Cut target rows. -->
         <flex class="track-kind-list">
-          <flex id="faithful-row" class="[track-kind-row,track-kind-row-selected]">
+          <flex id="faithful-row" class="[track-kind-row,track-kind-row-selected]" ref="Context.FaithfulModeRow">
             <flex class="[key-chip,key-chip-on-card]">
               <label class="[key-chip-label,key-chip-label-on-quiet]" value="1"/>
             </flex>
             <label class="track-kind-icon" font="Lucide" value="&#xe2e0;"/>
             <label class="track-kind-name" value="Faithful track"/>
           </flex>
-          <flex id="piano-roll-row" class="[track-kind-row,track-kind-row-idle]">
+          <flex id="piano-roll-row" class="[track-kind-row,track-kind-row-idle]" ref="Context.PianoRollModeRow">
             <flex class="[key-chip,key-chip-on-card]">
               <label class="[key-chip-label,key-chip-label-on-quiet]" value="2"/>
             </flex>
             <label class="track-kind-icon" font="Lucide" value="&#xe560;"/>
             <label class="track-kind-name" value="Piano Roll track"/>
           </flex>
-          <flex id="project-row" class="[track-kind-row,track-kind-row-idle]">
+          <flex id="project-row" class="[track-kind-row,track-kind-row-idle]" ref="Context.ProjectModeRow">
             <flex class="[key-chip,key-chip-on-card]">
               <label class="[key-chip-label,key-chip-label-on-quiet]" value="3"/>
             </flex>
@@ -51,8 +51,8 @@
           <flex class="track-kind-drop">
             <label class="track-kind-drop-icon" font="Lucide" value="&#xe0cc;"/>
             <flex class="track-kind-drop-text">
-              <label id="count-label" class="track-kind-drop-label" value=""/>
-              <label id="speed-label" class="track-kind-drop-label" value=""/>
+              <label id="count-label" class="track-kind-drop-label" ref="Context.CountLabel" value=""/>
+              <label id="speed-label" class="track-kind-drop-label" ref="Context.SpeedLabel" value=""/>
             </flex>
           </flex>
         </flex>
@@ -60,11 +60,11 @@
         <!-- The picked way's card: what the import makes, three facts, and the name.
              ImportDialog.cs keeps one preview and one facts block in their slots. -->
         <flex class="track-kind-details">
-          <panel id="preview-slot" class="track-kind-preview-slot"/>
-          <flex id="facts-slot" class="track-kind-facts-slot"/>
+          <panel id="preview-slot" class="track-kind-preview-slot" ref="Context.PreviewSlot"/>
+          <flex id="facts-slot" class="track-kind-facts-slot" ref="Context.FactsSlot"/>
           <panel class="track-field-row">
             <label class="[field-label,track-field-label]" value="Name"/>
-            <text-input id="name-input" class="track-field-input"/>
+            <text-input id="name-input" class="track-field-input" ref="Context.NameInput"/>
           </panel>
         </flex>
       </flex>
@@ -73,10 +73,10 @@
            the picked way. Replace swaps the blue fill for the red one, and light-label for
            dark-label. -->
       <flex class="dialog-actions">
-        <button id="cancel-button" class="dialog-button">
+        <button id="cancel-button" class="dialog-button" ref="Context.CancelButton">
           <label value="Cancel"/>
         </button>
-        <button id="import-button" class="dialog-button-primary">
+        <button id="import-button" class="dialog-button-primary" ref="Context.ImportButton">
           <label class="light-label" value="Import as Faithful Track"/>
         </button>
       </flex>

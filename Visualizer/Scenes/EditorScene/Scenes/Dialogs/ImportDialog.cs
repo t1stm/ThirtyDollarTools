@@ -7,9 +7,9 @@ using Sundex.Components.Abstractions;
 using Sundex.Components.Inputs;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
+using Sundex.Markup;
 using ThirtyDollarConverter.Editor;
 using ThirtyDollarConverter.Parser;
-using EditorScene.Scenes.Components;
 using EditorScene.Scenes.Views;
 
 namespace EditorScene.Scenes.Dialogs;
@@ -32,11 +32,9 @@ public sealed class ImportDialog
     private const int FileNameLimit = 40;
 
     private readonly FlexPanel[] _facts;
-    private readonly Panel _factsSlot;
     private readonly FaithfulPreview _faithful;
     private readonly ProjectPreview _project;
     private readonly UIElement[] _previews;
-    private readonly Panel _previewSlot;
     private readonly FlexPanel[] _rows;
     private readonly Label _chip;
     private readonly Panel _chipBox;
@@ -57,27 +55,14 @@ public sealed class ImportDialog
         ImportPreview preview, IReadOnlyDictionary<string, Sound> sounds, IReadOnlyList<Vector4> palette,
         string projectName, bool dirty)
     {
-        var component = Markup.Build(context, "Scenes/Dialogs/Import Dialog/ImportDialog.snx.xml");
-        Element = component.GetID<FlexPanel>("import-dialog");
-        NameInput = component.GetID<TextInput>("name-input");
-        ImportButton = component.GetID<Button>("import-button");
-        CancelButton = component.GetID<Button>("cancel-button");
-        CloseButton = component.GetID<Button>("close-button");
-        _previewSlot = component.GetID<Panel>("preview-slot");
-        _factsSlot = component.GetID<Panel>("facts-slot");
-        _rows =
-        [
-            component.GetID<FlexPanel>("faithful-row"),
-            component.GetID<FlexPanel>("piano-roll-row"),
-            component.GetID<FlexPanel>("project-row")
-        ];
+        new Markup.ImportDialog(new SundexContext<ImportDialog>(context, this)).Create();
+        _rows = [FaithfulModeRow, PianoRollModeRow, ProjectModeRow];
 
         // The base name: the label font has no 🗿, and the chip beside it says what the file is.
-        component.GetID<Label>("file-label")
-            .SetTextContents(FaithfulPalette.Shorten(Path.GetFileNameWithoutExtension(fileName), FileNameLimit));
-        component.GetID<Label>("count-label").SetTextContents(
+        FileLabel.SetTextContents(FaithfulPalette.Shorten(Path.GetFileNameWithoutExtension(fileName), FileNameLimit));
+        CountLabel.SetTextContents(
             $"{Count(preview.Events, "event")}, {Count(preview.Sounds, "sound")}.");
-        component.GetID<Label>("speed-label").SetTextContents(
+        SpeedLabel.SetTextContents(
             preview.GridError is null ? $"Starts at {preview.StartBpm:0.##} BPM." : "");
         NameInput.Value = Path.GetFileNameWithoutExtension(fileName);
 
@@ -109,21 +94,30 @@ public sealed class ImportDialog
             if (!_available[i]) Unavailable(context, _rows[i]);
         }
 
-        Show(_previewSlot, _previews[0]);
-        Show(_factsSlot, _facts[0]);
+        Show(PreviewSlot, _previews[0]);
+        Show(FactsSlot, _facts[0]);
     }
 
     /// <summary>The dialog's root - what the owner mounts into a ModalLayer.</summary>
-    public FlexPanel Element { get; }
+    public FlexPanel Element { get; internal set; } = null!;
 
     /// <summary>The new track's or project's name; the file's name to begin with.</summary>
-    public TextInput NameInput { get; }
+    public TextInput NameInput { get; internal set; } = null!;
 
     /// <summary>Imports the picked way; its label names it.</summary>
-    public Button ImportButton { get; }
+    public Button ImportButton { get; internal set; } = null!;
 
-    public Button CancelButton { get; }
-    public Button CloseButton { get; }
+    public Button CancelButton { get; internal set; } = null!;
+    public Button CloseButton { get; internal set; } = null!;
+
+    internal Label FileLabel { get; set; } = null!;
+    internal FlexPanel FaithfulModeRow { get; set; } = null!;
+    internal FlexPanel PianoRollModeRow { get; set; } = null!;
+    internal FlexPanel ProjectModeRow { get; set; } = null!;
+    internal Label CountLabel { get; set; } = null!;
+    internal Label SpeedLabel { get; set; } = null!;
+    internal Panel PreviewSlot { get; set; } = null!;
+    internal Panel FactsSlot { get; set; } = null!;
 
     /// <summary>
     ///     Whether the picked way can import the file. False for the grid ways when the file has
@@ -149,8 +143,8 @@ public sealed class ImportDialog
                 _rows[i].SetClass("track-kind-row-selected", i == index);
             }
 
-            Show(_previewSlot, _previews[index]);
-            Show(_factsSlot, _facts[index]);
+            Show(PreviewSlot, _previews[index]);
+            Show(FactsSlot, _facts[index]);
 
             // Replacing the project is the destructive way: the red fill, which takes a dark
             // label. The fill goes in ahead of key-button, whose layout it would otherwise override.

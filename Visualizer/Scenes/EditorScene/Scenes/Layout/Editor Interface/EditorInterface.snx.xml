@@ -1,19 +1,18 @@
-<sundex version="1.0" imports='["editor-header","transport-section","hint-bar",
-                                "arrangement-panel","track-editor-panel","faithful-panel","inspector-shell",
-                                "sound-filter"]'>
+<sundex version="2.0" context="EditorScene.Scenes.EditorInterface">
   <style language="sundex" src="Scenes/Layout/Editor Interface/EditorInterface.snx.ss"/>
 
   <layout>
-    <panel id="main-holder">
+    <panel id="main-holder" ref="Context.RootPanel">
       <editor-header/>
 
       <!-- The column body stacks the scrollable track list above the transport
            controls: the list is percent-height, so it yields whatever room the
            auto-sized transport section doesn't need - no separate full-width bottom
            bar, no magic footer-height constant to keep in sync. -->
-      <panel id="track-column">
+      <panel id="track-column" ref="Context.TrackColumn">
         <flex id="track-column-body">
-          <track-list/>
+          <!-- EditorInterface puts the TrackListPanel here: it needs the editor's state. -->
+          <region ref="Context.TrackListSlot"/>
           <transport-section/>
         </flex>
       </panel>
@@ -23,13 +22,13 @@
            SwapGridView attaches whichever one the opened track's kind calls for. A detach
            rather than a Visible flip because FlexPanel still gives a hidden child its
            share of the row. -->
-      <flex id="grid-area">
+      <flex id="grid-area" ref="Context.GridArea">
         <arrangement-panel/>
         <track-editor-panel/>
         <faithful-panel/>
       </flex>
 
-      <panel id="inspector-column">
+      <panel id="inspector-column" ref="Context.InspectorColumn">
         <inspector-shell/>
       </panel>
 

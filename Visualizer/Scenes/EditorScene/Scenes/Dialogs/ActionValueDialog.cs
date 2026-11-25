@@ -102,7 +102,6 @@ public sealed class ActionValueDialog
     private readonly BaseEvent[] _stream;
 
     private readonly EventCanvas? _strip;
-    private readonly Label _tdw;
     private readonly ValueField? _value;
 
     /// <summary>What the strip showed last; kept while the fields hold no event.</summary>
@@ -129,16 +128,11 @@ public sealed class ActionValueDialog
         _form = Forms.GetValueOrDefault(action.Name) ?? new Form(action.Name, action.Hint, "Value");
         _editing = current is not null;
 
-        var component = Markup.Build(context, "Scenes/Dialogs/Action Value Dialog/ActionValueDialog.snx.xml");
-        Element = component.GetID<FlexPanel>("action-value-dialog");
-        CloseButton = component.GetID<Button>("close-button");
-        CancelButton = component.GetID<Button>("cancel-button");
-        SaveButton = component.GetID<Button>("save-button");
-        _tdw = component.GetID<Label>("tdw-label");
-        component.GetID<Label>("title-label").SetTextContents(_form.Title);
-        component.GetID<Label>("token-label").SetTextContents(action.Name);
-        component.GetID<Label>("description-label").SetTextContents(_form.Description);
-        component.GetID<Label>("save-label").SetTextContents(_editing ? "Save" : "Add");
+        new Markup.ActionValueDialog(new SundexContext<ActionValueDialog>(context, this)).Create();
+        TitleLabel.SetTextContents(_form.Title);
+        TokenLabel.SetTextContents(action.Name);
+        DescriptionLabel.SetTextContents(_form.Description);
+        SaveLabel.SetTextContents(_editing ? "Save" : "Add");
         KeyChip.Add(CancelButton, "Esc");
         KeyChip.Add(SaveButton, "Enter");
 
@@ -149,9 +143,7 @@ public sealed class ActionValueDialog
         _slot = item is null ? _stream.Length : Math.Max(0, Array.FindIndex(tagged, pair => pair.Item == item));
         _shown = current?.Copy() ?? action.PaletteEvent();
 
-        var body = component.GetID<FlexPanel>("action-body");
-        body.Height = _form.BodyHeight;
-        var card = component.GetID<FlexPanel>("action-card");
+        Body.Height = _form.BodyHeight;
         _facts = new FlexPanel(context) { Classes = ["track-kind-facts"] };
 
         switch (action.Name)
@@ -162,9 +154,9 @@ public sealed class ActionValueDialog
                 _hex = new TextInput(context, hex) { Classes = ["action-field-input"] };
                 _colorChip = new Panel(context) { Classes = ["action-color-chip"], Background = new ColoredPlane() };
                 _fade = Number(context, fade, 0, 128, 0.1, "s");
-                card.AddChild(Field(context, "Color",
+                Card.AddChild(Field(context, "Color",
                     new FlexPanel(context) { Classes = ["action-color-row"], Children = [_colorChip, _hex] }));
-                card.AddChild(Field(context, "Fade time", _fade));
+                Card.AddChild(Field(context, "Fade time", _fade));
                 _preview = new PreviewBox(context);
                 break;
             }
@@ -173,8 +165,8 @@ public sealed class ActionValueDialog
                 var (pulses, every) = NormalEvent.UnpackPulse(current?.Value ?? PulseTemplate());
                 _pulses = Number(context, pulses, 0, 1000, 1, "in total");
                 _every = Number(context, every, 1, 128, 1, "beats");
-                card.AddChild(Field(context, "Pulses", _pulses));
-                card.AddChild(Field(context, "Every", _every));
+                Card.AddChild(Field(context, "Pulses", _pulses));
+                Card.AddChild(Field(context, "Every", _every));
                 _preview = new PreviewBox(context);
                 break;
             }
@@ -184,22 +176,22 @@ public sealed class ActionValueDialog
                 Mode = current is not null && Modes.Contains(current.ValueScale) ? current.ValueScale : ValueScale.None;
                 ApplyMode();
                 _value.Value = current?.Value ?? StartValue();
-                card.AddChild(Field(context, _form.Label, _value));
+                Card.AddChild(Field(context, _form.Label, _value));
                 break;
             }
         }
 
         if (_preview is not null)
         {
-            card.AddChild(new Label(context, "Preview") { Classes = ["action-preview-label"] });
-            card.AddChild(_preview);
+            Card.AddChild(new Label(context, "Preview") { Classes = ["action-preview-label"] });
+            Card.AddChild(_preview);
             if (_hex is not null)
             {
                 // Under the fade at rest: where it starts, how long it takes, where it ends.
                 _scale = [new Label(context, "") { Classes = ["action-preview-scale-label"] },
                     new Label(context, "") { Classes = ["action-preview-scale-label"] },
                     new Label(context, "") { Classes = ["action-preview-scale-label"] }];
-                card.AddChild(new FlexPanel(context)
+                Card.AddChild(new FlexPanel(context)
                 {
                     Classes = ["action-preview-scale"],
                     Children =
@@ -211,19 +203,19 @@ public sealed class ActionValueDialog
             }
         }
         // Without a preview, the facts still sit at the bottom of the card.
-        else card.AddChild(new Panel(context) { Classes = ["action-fill"] });
+        else Card.AddChild(new Panel(context) { Classes = ["action-fill"] });
 
-        card.AddChild(_facts);
+        Card.AddChild(_facts);
         if (_preview is not null)
         {
             var play = new Button(context, _action.Name == "!bg" ? "Play the fade" : "Play the pulses")
                 { Classes = ["action-play-button"] };
             play.Children = [new Label(context, Icons.Play, Icons.Font) { Classes = ["action-play-icon"] }, play.Label];
             play.OnClick = _ => Play();
-            card.AddChild(play);
+            Card.AddChild(play);
         }
 
-        BuildList(context, component);
+        BuildList(context);
 
         foreach (var field in Fields) field.OnValueChanged = _ => Refresh();
 
@@ -236,21 +228,33 @@ public sealed class ActionValueDialog
                 HighlightHover = false,
                 IsSelected = i => i == _shownAt
             };
-            component.GetID<FlexPanel>("action-strip").AddChild(_strip);
+            StripBox.AddChild(_strip);
         }
-        else component.GetID<FlexPanel>("action-strip").Visible = false;
+        else StripBox.Visible = false;
 
         Refresh();
     }
 
     /// <summary>The dialog's root - what the owner mounts into a ModalLayer.</summary>
-    public FlexPanel Element { get; }
+    public FlexPanel Element { get; internal set; } = null!;
 
-    public Button CloseButton { get; }
-    public Button CancelButton { get; }
+    public Button CloseButton { get; internal set; } = null!;
+    public Button CancelButton { get; internal set; } = null!;
 
     /// <summary>"Add" for a new item, "Save" for an edit.</summary>
-    public Button SaveButton { get; }
+    public Button SaveButton { get; internal set; } = null!;
+
+    internal Label TitleLabel { get; set; } = null!;
+    internal Label TokenLabel { get; set; } = null!;
+    internal Label DescriptionLabel { get; set; } = null!;
+    internal FlexPanel StripBox { get; set; } = null!;
+    internal FlexPanel Body { get; set; } = null!;
+    internal FlexPanel ActionListColumn { get; set; } = null!;
+    internal Label ActionListLabel { get; set; } = null!;
+    internal FlexPanel ActionList { get; set; } = null!;
+    internal FlexPanel Card { get; set; } = null!;
+    internal Label TdwLabel { get; set; } = null!;
+    internal Label SaveLabel { get; set; } = null!;
 
     /// <summary>How the value applies: set (None), add, multiply (Times) or divide.</summary>
     public ValueScale Mode { get; private set; }
@@ -650,11 +654,11 @@ public sealed class ActionValueDialog
     ///     no targets) gives the card the whole width. No scroller: every list fits its body,
     ///     the targets by keeping the ones nearest the slot.
     /// </summary>
-    private void BuildList(UIContext context, SundexComponent component)
+    private void BuildList(UIContext context)
     {
-        var column = component.GetID<FlexPanel>("action-list-column");
-        var label = component.GetID<Label>("action-list-label");
-        var list = component.GetID<FlexPanel>("action-list");
+        var column = ActionListColumn;
+        var label = ActionListLabel;
+        var list = ActionList;
 
         if (Modes.Count > 1)
         {
@@ -788,7 +792,7 @@ public sealed class ActionValueDialog
                 });
         }
 
-        _tdw.SetTextContents(Valid ? Tdw : "");
+        TdwLabel.SetTextContents(Valid ? Tdw : "");
         if (Result?.Action is { } ev) _shown = ev;
 
         if (_colorChip?.Background is ColoredPlane chip) chip.Color = HexValid ? Rgb(HexText) : PreviousBackground();

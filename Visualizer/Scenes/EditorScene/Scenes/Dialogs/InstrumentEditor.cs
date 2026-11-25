@@ -35,20 +35,14 @@ public sealed class InstrumentEditor : FlexPanel
     /// <summary>The tuning fields' labels, in <see cref="TuneField" /> order.</summary>
     private static readonly string[] FieldLabels = ["Value", "Volume", "Pan", "Offset"];
 
-    private readonly Label _allCount;
     private readonly Label[] _chipLabels;
     private readonly Label[] _columnNames;
     private readonly InspectorForm _allForm;
-    private readonly Panel _emptyList;
-    private readonly FlexPanel _noSelection;
     private readonly Label[] _results = new Label[SoundRow.Columns];
     private readonly List<SoundRow> _rows = [];
     private readonly SelectedSoundHeader _selectedHeader;
-    private readonly FlexPanel _soundSection;
     private readonly InspectorForm _soundForm;
     private readonly Dictionary<string, Sound> _sounds = [];
-    private readonly FlexPanel _soundsBlock;
-    private readonly FlexPanel _right;
 
     private bool _ctrl;
     private bool _shift;
@@ -65,23 +59,16 @@ public sealed class InstrumentEditor : FlexPanel
         Classes = ["dialog-frame"];
 
         // The tree is InstrumentEditor.snx.xml; its root's children become this panel's.
-        var sundex = new SundexContext(context);
-        sundex.RegisterElementFactory("scroll-zone", ui => new ScrollZone(ui));
-        sundex.RegisterElementFactory("sound-picker", ui => new SoundPicker(ui, store));
-        sundex.RegisterElementFactory("selected-sound-header", ui => new SelectedSoundHeader(ui, store));
-        var tree = sundex.NewComponent(Markup.Load(context, "Scenes/Dialogs/Instrument Editor/InstrumentEditor.snx.xml"));
+        var root = (Panel)new Markup.InstrumentEditor(new SundexContext<InstrumentEditor>(context, this)).Create();
 
         // ---- header
-        NameInput = tree.GetID<TextInput>("instrument-name-input");
-        var keyLabel = tree.GetID<Label>("key-label");
-        keyLabel.Value = KeyText();
+        KeyLabel.Value = KeyText();
         // The key can be rebound while the editor exists; the label follows.
-        Keybinds.Changed += () => keyLabel.Value = KeyText();
-        PreviewButton = tree.GetID<FlexPanel>("preview-button");
+        Keybinds.Changed += () => KeyLabel.Value = KeyText();
         PreviewButton.UpdateCursorOnHover = true;
 
         // ---- left
-        var columnHeads = tree.GetID<FlexPanel>("column-heads");
+        var columnHeads = ColumnHeadRow;
         foreach (var (chip, name) in ColumnHeads())
             columnHeads.AddChild(new FlexPanel(context)
             {
@@ -104,10 +91,8 @@ public sealed class InstrumentEditor : FlexPanel
         _columnNames = [.. columnHeads.Children.Select(head => (Label)((FlexPanel)head).Children[1])];
 
         SoundsList = new SoundList(context, store) { ID = "instrument-sounds-list" };
-        _emptyList = tree.GetID<FlexPanel>("sounds-empty");
-        _soundsBlock = tree.GetID<FlexPanel>("sounds-block");
 
-        AvailablePicker = tree.GetID<SoundPicker>("instrument-available-picker");
+        AvailablePicker = Placeholder.Fill(AvailablePickerSlot, new SoundPicker(context, store));
         AvailablePicker.MultiSelect = true;
         AvailablePicker.AvailableOnly = true;
         AvailablePicker.OnInstanceAdded = added =>
@@ -117,22 +102,18 @@ public sealed class InstrumentEditor : FlexPanel
             ScrollIntoView(added);
         };
 
-        FilterInput = tree.GetID<TextInput>("filter-input");
         FilterInput.Placeholder = "Filter sounds";
         FilterInput.OnValueChanged = input => AvailablePicker.Filter(input.Value);
         AvailablePicker.OnClearFilter = () => FilterInput.Value = "";
 
         // ---- right
-        _allCount = tree.GetID<Label>("all-count");
-        AllCard = tree.GetID<ScrollZone>("all-card");
         AllCard.OnScroll = TuneAll;
         AllCard.OnHoverEnter = _ => SetHover(null, true);
         AllCard.OnHoverExit = _ => SetHover(_hoveredRow, false);
         _allForm = new InspectorForm(context, AllCard, Edit) { Section = "All", Modifier = "instrument-form" };
         AddFields(_allForm, () => Working);
 
-        _selectedHeader = tree.GetID<SelectedSoundHeader>("selected-header");
-        SoundFields = tree.GetID<ScrollZone>("sound-fields");
+        _selectedHeader = Placeholder.Fill(SelectedHeaderSlot, new SelectedSoundHeader(context, store));
         SoundFields.OnScroll = TuneSelected;
         SoundFields.OnHoverEnter = _ =>
         {
@@ -147,7 +128,7 @@ public sealed class InstrumentEditor : FlexPanel
         _soundForm = new InspectorForm(context, SoundFields, Edit) { Section = "Sound", Modifier = "instrument-form" };
         AddFields(_soundForm, () => Selected);
 
-        var results = tree.GetID<FlexPanel>("results");
+        var results = ResultsRow;
         for (var i = 0; i < _results.Length; i++)
         {
             _results[i] = new Label(context, "") { Classes = ["instrument-result-value"] };
@@ -158,21 +139,14 @@ public sealed class InstrumentEditor : FlexPanel
             });
         }
 
-        _soundSection = tree.GetID<FlexPanel>("sound-section");
-        _noSelection = tree.GetID<FlexPanel>("no-selection");
-        _right = tree.GetID<FlexPanel>("right-column");
-        _right.RemoveChild(_soundSection); // Select attaches it once there is a sound
+        RightColumn.RemoveChild(SoundSection); // Select attaches it once there is a sound
 
         // ---- footer
-        FineChip = tree.GetID<FlexPanel>("fine-chip");
         ((Label)FineChip.Children[0]).Value = $"{Keybinds.PrimaryName}+Shift+Scroll";
-        DoneButton = tree.GetID<Button>("done-button");
-        CancelButton = tree.GetID<Button>("cancel-button");
-        CloseButton = tree.GetID<Button>("close-button");
         KeyChip.Add(CancelButton, "Esc");
         KeyChip.Add(DoneButton, "Enter");
 
-        Children = [.. ((Panel)tree.Element).Children];
+        Children = [.. root.Children];
 
         for (var i = 0; i < FieldLabels.Length; i++)
             foreach (var section in (string[])["All", "Sound"])
@@ -201,25 +175,37 @@ public sealed class InstrumentEditor : FlexPanel
         RefreshHighlights();
     }
 
-    public TextInput NameInput { get; }
-    public FlexPanel PreviewButton { get; }
-    public TextInput FilterInput { get; }
+    public TextInput NameInput { get; internal set; } = null!;
+    public FlexPanel PreviewButton { get; internal set; } = null!;
+    public TextInput FilterInput { get; internal set; } = null!;
     public SoundPicker AvailablePicker { get; }
-    public Button DoneButton { get; }
-    public Button CancelButton { get; }
-    public Button CloseButton { get; }
+    public Button DoneButton { get; internal set; } = null!;
+    public Button CancelButton { get; internal set; } = null!;
+    public Button CloseButton { get; internal set; } = null!;
 
     /// <summary>The "All sounds" card: the instrument-wide fields, and a scroll zone for them.</summary>
-    public ScrollZone AllCard { get; }
+    public ScrollZone AllCard { get; internal set; } = null!;
 
     /// <summary>The selected sound's fields, and a scroll zone for them like <see cref="AllCard" />.</summary>
-    public ScrollZone SoundFields { get; }
+    public ScrollZone SoundFields { get; internal set; } = null!;
 
     /// <summary>The Value/Volume/Pan/Offset column heads' key chips, in <see cref="SoundRow.Columns" /> order.</summary>
     public IReadOnlyList<FlexPanel> ColumnHeadChips { get; }
 
     /// <summary>The footer's Ctrl+Shift+Scroll chip.</summary>
-    public FlexPanel FineChip { get; }
+    public FlexPanel FineChip { get; internal set; } = null!;
+
+    internal Label KeyLabel { get; set; } = null!;
+    internal FlexPanel ColumnHeadRow { get; set; } = null!;
+    internal FlexPanel SoundsBlock { get; set; } = null!;
+    internal Panel EmptyList { get; set; } = null!;
+    internal Region AvailablePickerSlot { get; set; } = null!;
+    internal FlexPanel RightColumn { get; set; } = null!;
+    internal Label AllCount { get; set; } = null!;
+    internal FlexPanel NoSelection { get; set; } = null!;
+    internal FlexPanel SoundSection { get; set; } = null!;
+    internal Region SelectedHeaderSlot { get; set; } = null!;
+    internal FlexPanel ResultsRow { get; set; } = null!;
 
     internal SoundList SoundsList { get; }
 
@@ -242,7 +228,7 @@ public sealed class InstrumentEditor : FlexPanel
     public IReadOnlyList<string> ResultTexts => [.. _results.Select(result => result.Value.ToString().TrimEnd('\0'))];
 
     /// <summary>The "All sounds" heading's count chip.</summary>
-    public string AllCountText => _allCount.Value.ToString().TrimEnd('\0');
+    public string AllCountText => AllCount.Value.ToString().TrimEnd('\0');
 
     /// <summary>
     ///     Whether the form holds anything <see cref="Load" /> didn't give it - a name, a field, a
@@ -446,16 +432,16 @@ public sealed class InstrumentEditor : FlexPanel
         Selected = sound;
         foreach (var row in _rows) row.SetSelected(ReferenceEquals(row.Instance, sound));
 
-        var showing = _right.Children.Contains(_soundSection);
+        var showing = RightColumn.Children.Contains(SoundSection);
         if (sound != null && !showing)
         {
-            _right.RemoveChild(_noSelection);
-            _right.AddChild(_soundSection);
+            RightColumn.RemoveChild(NoSelection);
+            RightColumn.AddChild(SoundSection);
         }
         else if (sound == null && showing)
         {
-            _right.RemoveChild(_soundSection);
-            _right.AddChild(_noSelection);
+            RightColumn.RemoveChild(SoundSection);
+            RightColumn.AddChild(NoSelection);
         }
 
         if (sound != null) _selectedHeader.Show(_sounds.GetValueOrDefault(sound.Sound), sound.Sound);
@@ -594,16 +580,16 @@ public sealed class InstrumentEditor : FlexPanel
         SoundsList.Height = visible * RowHeight + Math.Max(0, visible - 1) * RowSpacing;
 
         // The empty state stands in for the list, so the list never shows as a zero-height box.
-        var list = _rows.Count > 0 ? SoundsList : _emptyList;
-        var stale = list == SoundsList ? _emptyList : SoundsList;
-        if (_soundsBlock.Children.Contains(stale)) _soundsBlock.RemoveChild(stale);
-        if (!_soundsBlock.Children.Contains(list)) _soundsBlock.AddChild(list);
+        var list = _rows.Count > 0 ? SoundsList : EmptyList;
+        var stale = list == SoundsList ? EmptyList : SoundsList;
+        if (SoundsBlock.Children.Contains(stale)) SoundsBlock.RemoveChild(stale);
+        if (!SoundsBlock.Children.Contains(list)) SoundsBlock.AddChild(list);
     }
 
     /// <summary>Redraws everything that shows a value: headings, read-outs, fields and results.</summary>
     private void Refresh()
     {
-        _allCount.Value = Working.Sounds.Count.ToString();
+        AllCount.Value = Working.Sounds.Count.ToString();
         foreach (var row in _rows) row.Refresh();
         _allForm.Sync();
         _soundForm.Sync();

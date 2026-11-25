@@ -5,15 +5,14 @@ using Sundex.Components;
 using Sundex.Components.Abstractions;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
-using Sundex.Markup;
 using VisualizerScene.Settings;
 
 namespace EditorScene.Scenes.Layout;
 
 /// <summary>
-///     Drives the editor's top bar. The tree lives in Scenes/Layout/Editor Header/EditorHeader.snx.xml
-///     and its clicks are wired by that document's logic; this type keeps what the bar shows in
-///     step with the project:
+///     Drives the editor's top bar. The tree lives in Scenes/Layout/Editor Header/EditorHeader.snx.xml,
+///     which hands its elements to <see cref="EditorInterface" />, and EditorInterface wires the
+///     clicks; this type keeps what the bar shows in step with the project:
 ///     <list type="bullet">
 ///         <item>the project name, which opens the project menu, and the BPM chip;</item>
 ///         <item>Save - "Save As" until the project has a file - with its chip lit amber while there are unsaved changes;</item>
@@ -39,27 +38,27 @@ internal sealed class EditorHeaderController
     /// <summary>What the bar last showed; null until the first <see cref="Update" />.</summary>
     private (bool Linked, bool Pristine, bool Dirty)? _shown;
 
-    /// <param name="header">The built header document, whose ids this resolves.</param>
+    /// <param name="header">The editor, holding the header document's elements (its <c>Header*</c> handles).</param>
     /// <param name="state">The editor's state, whose file and edits the bar follows.</param>
     /// <param name="tools">Laid over the bar; <see cref="EditorInterface" /> places it at the grid's centre.</param>
-    public EditorHeaderController(SundexComponent header, EditorState state, ToolSwitch tools)
+    public EditorHeaderController(EditorInterface header, EditorState state, ToolSwitch tools)
     {
         _state = state;
-        _name = header.GetID<Label>("project-name");
-        _bpm = header.GetID<Label>("project-bpm");
-        _save = Chip(header.GetID<Button>("save-button"), Bind.EditorSave);
-        var newButton = Chip(header.GetID<Button>("new-button"), Bind.EditorNew);
-        var openButton = Chip(header.GetID<Button>("open-button"), Bind.EditorOpen);
-        _saveSlot = new Slot(header.GetID<Panel>("save-slot"), _save);
-        _fileSlot = new Slot(header.GetID<Panel>("file-slot"), header.GetID<FlexPanel>("file-actions"));
+        _name = header.HeaderProjectName;
+        _bpm = header.HeaderBpm;
+        _save = Chip(header.HeaderSave, Bind.EditorSave);
+        var newButton = Chip(header.HeaderNew, Bind.EditorNew);
+        var openButton = Chip(header.HeaderOpen, Bind.EditorOpen);
+        _saveSlot = new Slot(header.HeaderSaveSlot, _save);
+        _fileSlot = new Slot(header.HeaderFileSlot, header.HeaderFileActions);
         _fileSlot.Fit();
 
         // The chevron says the name opens a menu. A markup button holds one label.
-        var menu = header.GetID<Button>("project-menu-button");
+        var menu = header.HeaderMenuButton;
         menu.Children =
             [menu.Label, new Label(menu.Context, Icons.ChevronDown, Icons.Font) { Classes = ["header-menu-chevron"] }];
 
-        header.GetID<Panel>("editor-header").AddChild(tools);
+        header.HeaderPanel.AddChild(tools);
 
         // Never unsubscribed, like the hint bar's: the editor lives as long as the process.
         Keybinds.Changed += () =>

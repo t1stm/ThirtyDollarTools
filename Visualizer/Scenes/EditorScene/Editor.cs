@@ -68,10 +68,10 @@ public class Editor : Scene, IFadeInScene
     }
 
     /// <summary>
-    ///     Rebuilds the whole editor from its markup, recompiling the logic blocks whose
-    ///     scripts changed. Starts from a blank <c>EditorState</c>, so any open project is
-    ///     lost - the state lives inside the interface being replaced. Stylesheet edits go
-    ///     through <see cref="ReloadStyles" />, which keeps everything.
+    ///     Rebuilds the whole editor. Starts from a blank <c>EditorState</c>, so any open project
+    ///     is lost - the state lives inside the interface being replaced. The markup is 2.0,
+    ///     compiled into the build, so this picks up neither a layout nor a style edit until a
+    ///     restart.
     /// </summary>
     public override void ReloadUI()
     {
@@ -87,12 +87,6 @@ public class Editor : Scene, IFadeInScene
         _context = context;
         _editorInterface = ui;
         Resize(Runtime.ClientSize.X, Runtime.ClientSize.Y);
-    }
-
-    public override void ReloadStyles()
-    {
-        _editorInterface.Component.ReloadStyleSheet();
-        _editorInterface.Resize(Runtime.ClientSize.X, Runtime.ClientSize.Y);
     }
 
     /// <summary>

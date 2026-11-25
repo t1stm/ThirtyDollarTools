@@ -1,6 +1,7 @@
 using EditorScene.Scenes.Views;
 using OpenTK.Mathematics;
 using Sundex.Components.Abstractions;
+using Sundex.Components.Attributes;
 using Sundex.Components.Panels;
 using ThirtyDollarConverter.Editor;
 
@@ -84,6 +85,7 @@ public static class ScrollGesture
 }
 
 /// <summary>A panel that tunes something under the wheel; see <see cref="OnScroll" />.</summary>
+[MarkupTag("scroll-zone")]
 public sealed class ScrollZone(UIContext context) : FlexPanel(context)
 {
     /// <summary>Takes the wheel delta; returning false lets the wheel bubble on (to a scroll view).</summary>

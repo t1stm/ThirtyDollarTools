@@ -1,27 +1,27 @@
-<sundex version="1.0" component="editor-header">
+<sundex version="2.0" context="EditorScene.Scenes.EditorInterface">
   <style language="sundex" src="Scenes/Layout/Editor Header/EditorHeader.snx.ss"/>
 
   <layout>
     <!-- A plain panel, not a flex: the bar fills it, and the Draw/Select switch
          EditorHeaderController adds goes on top at the grid area's centre, where a flex would
          line it up after the bar instead. -->
-    <panel id="editor-header">
+    <panel id="editor-header" ref="Context.HeaderPanel">
       <flex id="editor-header-bar">
         <label id="editor-title" value="Editor"/>
 
         <panel class="header-divider"/>
 
-        <button id="project-menu-button" class="header-menu-button">
-          <label id="project-name" class="header-menu-label" value="Untitled Project"/>
+        <button id="project-menu-button" class="header-menu-button" ref="Context.HeaderMenuButton">
+          <label id="project-name" class="header-menu-label" ref="Context.HeaderProjectName" value="Untitled Project"/>
         </button>
         <flex class="info-chip">
-          <label id="project-bpm" class="info-chip-label" value=""/>
+          <label id="project-bpm" class="info-chip-label" ref="Context.HeaderBpm" value=""/>
         </flex>
 
         <!-- Each slot is a plain panel the size of what it holds, so a button can drop into
              place: the bar positions the slot, and the slot leaves its child where its Y says. -->
-        <panel id="save-slot" class="header-slot">
-          <button id="save-button" class="header-button">
+        <panel id="save-slot" class="header-slot" ref="Context.HeaderSaveSlot">
+          <button id="save-button" class="header-button" ref="Context.HeaderSave">
             <label class="header-button-label" value="Save As"/>
           </button>
         </panel>
@@ -29,12 +29,12 @@
         <panel class="spacer"/>
 
         <!-- Only while the project is new and untouched; EditorHeaderController hides it. -->
-        <panel id="file-slot" class="header-slot">
-          <flex id="file-actions">
-            <button id="new-button" class="header-button">
+        <panel id="file-slot" class="header-slot" ref="Context.HeaderFileSlot">
+          <flex id="file-actions" ref="Context.HeaderFileActions">
+            <button id="new-button" class="header-button" ref="Context.HeaderNew">
               <label class="header-button-label" value="New"/>
             </button>
-            <button id="open-button" class="header-button">
+            <button id="open-button" class="header-button" ref="Context.HeaderOpen">
               <label class="header-button-label" value="Open"/>
             </button>
           </flex>

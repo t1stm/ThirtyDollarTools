@@ -1,20 +1,15 @@
 using EditorScene.State;
-using Sundex.Engine.AssetManagement.Extensions;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using EditorScene.Scenes;
 using EditorScene.Scenes.Layout;
 using OpenTK.Mathematics;
-using Sundex.Components.Bars;
-using Sundex.Components.Labels;
-using Sundex.Components.Panels;
-using Sundex.Components.Scroll;
 using Sundex.Markup;
 using Serilog;
 using Shared;
 using Sundex.Components.Abstractions;
 using Sundex.Testing;
-using Sundex.Engine;
 using Sundex.Engine.AssetManagement;
 using Sundex.Engine.AssetManagement.Types.Asset;
 using Sundex.Engine.Renderer.Abstract;
@@ -60,21 +55,29 @@ public class EditorTestContext : TestUIContext
     }
 
     /// <summary>
-    ///     An <see cref="InspectorPanel" /> over a standalone InspectorShell build. The
-    ///     editor gets these four handles from the root document's logic, which needs a live
-    ///     <see cref="EditorInterface" />; this resolves them straight off the component
-    ///     instead. The shell's own &lt;style&gt; styles it as it is built, so no
-    ///     <see cref="Styled{T}" /> call is needed on top.
+    ///     What builds the editor's 2.0 documents (EditorInterface and the ones it nests) on
+    ///     their own. They only assign the handles to <see cref="EditorInterface" />'s
+    ///     properties, so they take an instance whose constructor never ran: a real one needs
+    ///     a workflow, audio and a GL context. Read the handles off <c>Context</c>.
+    /// </summary>
+    public SundexContext<EditorInterface> EditorMarkup()
+    {
+        return new SundexContext<EditorInterface>(this,
+            (EditorInterface)RuntimeHelpers.GetUninitializedObject(typeof(EditorInterface)));
+    }
+
+    /// <summary>
+    ///     An <see cref="InspectorPanel" /> over a standalone InspectorShell build, as
+    ///     EditorInterface makes it from the shell's handles. The shell's own &lt;style&gt;
+    ///     styles it as it is built, so no <see cref="Styled{T}" /> call is needed on top.
     /// </summary>
     public InspectorPanel NewInspector(EditorState state)
     {
-        var markup = AssetProvider.LoadString("Scenes/Layout/Inspector Shell/InspectorShell.snx.xml");
-        var component = new SundexContext(this).NewComponent(markup);
+        var markup = EditorMarkup();
+        new Markup.InspectorShell(markup).Create();
+        var shell = markup.Context;
         return new InspectorPanel(this, state,
-            component.GetID<Panel>("inspector-panel"),
-            component.GetID<ScrollView>("inspector-rows"),
-            component.GetID<ProgressBar>("inspector-status-bar"),
-            component.GetID<Label>("inspector-status-label"));
+            shell.InspectorPanelElement, shell.InspectorRows, shell.InspectorStatusBar, shell.InspectorStatusLabel);
     }
 
     private static StyleSheet LoadStyles()

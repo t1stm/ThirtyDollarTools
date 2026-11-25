@@ -1,19 +1,20 @@
-<sundex version="1.0" component="track-editor-panel">
+<sundex version="2.0" context="EditorScene.Scenes.EditorInterface">
   <style language="sundex" src="Scenes/Layout/Track Editor Panel/TrackEditorPanel.snx.ss"/>
 
   <layout>
-    <flex id="track-editor-panel" class="grid-panel">
+    <flex id="track-editor-panel" class="grid-panel" ref="Context.TrackEditorPanel">
       <flex class="tool-bar">
-        <button id="back-to-arrangement">
+        <button id="back-to-arrangement" ref="Context.TrackEditorBack">
           <label value="← Arrangement"/>
         </button>
-        <text-input id="opened-track-name"/>
-        <button id="instrument-button">
+        <text-input id="opened-track-name" ref="Context.OpenedTrackName"/>
+        <button id="instrument-button" ref="Context.InstrumentButton">
           <label value="Instrument: -"/>
         </button>
         <!-- No Draw/Select here: the one switch for every view is in the top bar. -->
       </flex>
-      <track-editor-view class="grid-view"/>
+      <!-- EditorInterface puts the TrackEditorView here: it needs the editor's state. -->
+      <region class="grid-view" ref="Context.TrackEditorSlot"/>
     </flex>
   </layout>
 </sundex>

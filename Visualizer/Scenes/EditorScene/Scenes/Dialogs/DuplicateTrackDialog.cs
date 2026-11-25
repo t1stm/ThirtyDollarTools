@@ -2,7 +2,7 @@ using Sundex.Components.Abstractions;
 using Sundex.Components.Inputs;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
-using EditorScene.Scenes.Components;
+using Sundex.Markup;
 
 namespace EditorScene.Scenes.Dialogs;
 
@@ -18,12 +18,8 @@ public sealed class DuplicateTrackDialog
 
     public DuplicateTrackDialog(UIContext context, string sourceName, string suggestedName)
     {
-        var component = Markup.Build(context, "Scenes/Dialogs/Duplicate Track Dialog/DuplicateTrackDialog.snx.xml");
-        Element = component.GetID<FlexPanel>("duplicate-track-dialog");
-        NameInput = component.GetID<TextInput>("duplicate-name-input");
-        CancelButton = component.GetID<Button>("cancel-button");
-        DuplicateButton = component.GetID<Button>("duplicate-button");
-        component.GetID<Label>("source-label").SetTextContents(sourceName);
+        new Markup.DuplicateTrackDialog(new SundexContext<DuplicateTrackDialog>(context, this)).Create();
+        SourceLabel.SetTextContents(sourceName);
 
         _suggestedName = suggestedName;
         NameInput.Value = suggestedName;
@@ -34,11 +30,13 @@ public sealed class DuplicateTrackDialog
     }
 
     /// <summary>The dialog's root - what the owner mounts into a ModalLayer.</summary>
-    public FlexPanel Element { get; }
+    public FlexPanel Element { get; internal set; } = null!;
 
-    public TextInput NameInput { get; }
-    public Button CancelButton { get; }
-    public Button DuplicateButton { get; }
+    public TextInput NameInput { get; internal set; } = null!;
+    public Button CancelButton { get; internal set; } = null!;
+    public Button DuplicateButton { get; internal set; } = null!;
+
+    internal Label SourceLabel { get; set; } = null!;
 
     /// <summary>The typed name, or the suggestion when the field was cleared - a copy is never nameless.</summary>
     public string Name => NameInput.Value.Trim() is { Length: > 0 } name ? name : _suggestedName;

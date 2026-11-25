@@ -1,12 +1,14 @@
-<sundex version="1.0" component="arrangement-panel">
+<sundex version="2.0" context="EditorScene.Scenes.EditorInterface">
   <style language="sundex" src="Scenes/Layout/Arrangement Panel/ArrangementPanel.snx.ss"/>
 
   <layout>
     <!-- No tool bar: it held only Draw/Select, which moved up into the top bar. -->
-    <flex id="arrangement-panel" class="grid-panel">
+    <flex id="arrangement-panel" class="grid-panel" ref="Context.ArrangementPanel">
       <flex class="grid-body">
-        <lane-header/>
-        <arrangement-view class="grid-view"/>
+        <!-- EditorInterface puts the LaneHeader and the ArrangementView here: both need the
+             editor's state. -->
+        <region ref="Context.LaneHeaderSlot"/>
+        <region class="grid-view" ref="Context.ArrangementSlot"/>
       </flex>
     </flex>
   </layout>

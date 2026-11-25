@@ -1,4 +1,4 @@
-<sundex version="1.0" component="sound-filter">
+<sundex version="2.0" context="EditorScene.Scenes.EditorInterface">
   <style language="sundex" src="Scenes/Dialogs/Sound Filter/SoundFilter.snx.ss"/>
 
   <layout>
@@ -6,40 +6,41 @@
          sound filter. Unlike the instrument selector's picker it commits a whole set via
          Done rather than picking one sound and closing immediately. Built with the root
          and detached straight away; EditorInterface attaches it when a filter is edited. -->
-    <modal id="sound-filter-modal">
+    <modal id="sound-filter-modal" ref="Context.SoundFilterModal">
       <flex id="sound-filter-frame" class="dialog-frame">
         <flex class="dialog-header">
           <label class="dialog-title" value="Sounds to automate"/>
           <!-- "N picked", kept by EditorInterface as the picks change. -->
           <flex class="info-chip">
-            <label id="sound-filter-count" class="info-chip-label" value=""/>
+            <label id="sound-filter-count" class="info-chip-label" ref="Context.SoundFilterCount" value=""/>
           </flex>
           <panel class="spacer"/>
           <flex class="filter-field">
             <label class="filter-field-icon" font="Lucide" value="&#xe151;"/>
-            <text-input id="sound-filter-input" class="filter-field-input"/>
+            <text-input id="sound-filter-input" class="filter-field-input" ref="Context.SoundFilterInput"/>
           </flex>
-          <button id="close-button" class="icon-button">
+          <button id="close-button" class="icon-button" ref="Context.SoundFilterClose">
             <label class="icon-button-icon" font="Lucide" value="&#xe1b2;"/>
           </button>
         </flex>
 
         <!-- The picks in pick order, or a line saying there are none; filled by
              EditorInterface. Always one row tall, so the grid below never shifts. -->
-        <scroll-view id="sound-filter-tray"/>
+        <scroll-view id="sound-filter-tray" ref="Context.SoundFilterTray"/>
 
         <scroll-view id="sound-filter-list">
-          <sound-picker/>
+          <!-- EditorInterface puts its SoundPicker here: it needs the atlas store. -->
+          <region ref="Context.SoundFilterPickerSlot"/>
         </scroll-view>
 
         <!-- Clear stands apart: it resets the picks, it isn't a way out. Leaving any way
              commits, so there is no Cancel. The Enter chip is added by EditorInterface. -->
         <flex class="dialog-actions-split">
-          <button id="sound-filter-clear" class="dialog-button-quiet">
+          <button id="sound-filter-clear" class="dialog-button-quiet" ref="Context.SoundFilterClear">
             <label class="quiet-label" value="Clear"/>
           </button>
           <panel class="spacer"/>
-          <button id="sound-filter-done" class="dialog-button-primary">
+          <button id="sound-filter-done" class="dialog-button-primary" ref="Context.SoundFilterDone">
             <label value="Done"/>
           </button>
         </flex>

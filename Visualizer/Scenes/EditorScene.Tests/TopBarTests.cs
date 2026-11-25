@@ -2,8 +2,6 @@ using EditorScene.Scenes.Components;
 using EditorScene.Scenes.Layout;
 using EditorScene.State;
 using Sundex.Components.Labels;
-using Sundex.Engine.AssetManagement.Extensions;
-using Sundex.Markup;
 
 namespace EditorScene.Tests;
 
@@ -120,14 +118,14 @@ public class TopBarTests
     [Fact]
     public void Header_FollowsTheProjectsFileAndEdits()
     {
-        var markup = _context.AssetProvider.LoadString("Scenes/Layout/Editor Header/EditorHeader.snx.xml");
-        var header = new SundexContext(_context).NewComponent(markup);
-        header.Element.ApplyStyleSheet(EditorTestContext.Styles);
+        var markup = _context.EditorMarkup();
+        new Markup.EditorHeader(markup).Create();
+        var header = markup.Context;
 
         var state = new EditorState();
         var bar = new EditorHeaderController(header, state, new ToolSwitch(_context));
-        var save = header.GetID<Button>("save-button");
-        var files = header.GetID<Sundex.Components.Panels.Panel>("file-slot");
+        var save = header.HeaderSave;
+        var files = header.HeaderFileSlot;
         bool Lit() => save.Children[0].Classes.Contains("key-chip-lit");
 
         bar.Update();

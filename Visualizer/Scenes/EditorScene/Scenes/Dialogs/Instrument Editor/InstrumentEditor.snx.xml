@@ -1,26 +1,30 @@
-<sundex version="1.0">
-  <!-- No style of its own: like the selector and the picker, the editor is styled by the
-       editor's root sheet when it is mounted (InstrumentEditor.snx.ss is one of its imports),
-       and so are the rows it adds at runtime. InstrumentEditor.cs adopts this root's children,
-       fills the column heads and the result tiles, and writes the key names in. -->
+<sundex version="2.0" context="EditorScene.Scenes.Dialogs.InstrumentEditor">
+  <!-- The editor's root sheet, not one of its own: like the selector and the picker, the
+       editor is styled by it once mounted (InstrumentEditor.snx.ss is one of its imports), and
+       so are the rows it adds at runtime. Linking it here styles the parts InstrumentEditor.cs
+       keeps detached until needed (the sound section, the empty list) the same way. The .cs
+       adopts this root's children, fills the column heads and the result tiles, and writes the
+       key names in. -->
+  <style language="sundex" src="Scenes/Layout/Editor Interface/EditorInterface.snx.ss"/>
+
   <layout>
     <flex>
       <!-- header: name, then the Preview button with the play key's label on it -->
       <flex class="instrument-editor-header">
         <label class="instrument-editor-name-label" value="Name"/>
-        <text-input id="instrument-name-input"/>
+        <text-input id="instrument-name-input" ref="Context.NameInput"/>
         <panel class="spacer"/>
         <!-- The shared light button with a key, as KeyChip.Add builds one; a panel rather
              than a button so the key's label can follow a rebind. -->
-        <flex id="preview-button" class="[dialog-button-light,key-button]">
+        <flex id="preview-button" class="[dialog-button-light,key-button]" ref="Context.PreviewButton">
           <flex class="key-chip">
-            <label id="key-label" class="key-chip-label" value=""/>
+            <label id="key-label" class="key-chip-label" ref="Context.KeyLabel" value=""/>
           </flex>
           <label class="instrument-preview-label" value="Preview"/>
           <panel class="button-tail"/>
         </flex>
         <!-- Asks first when something changed, like Esc and the backdrop (InstrumentWorkflow). -->
-        <button id="close-button" class="icon-button">
+        <button id="close-button" class="icon-button" ref="Context.CloseButton">
           <label class="icon-button-icon" font="Lucide" value="&#xe1b2;"/>
         </button>
       </flex>
@@ -29,18 +33,18 @@
         <!-- left: the sounds, then the sounds that can be added -->
         <flex class="instrument-editor-left">
           <!-- The sound list itself stands in for sounds-empty once there is a sound. -->
-          <flex id="sounds-block" class="instrument-sounds-block">
+          <flex id="sounds-block" class="instrument-sounds-block" ref="Context.SoundsBlock">
             <flex class="instrument-sounds-header">
               <label class="instrument-section-title" value="Sounds"/>
               <panel class="spacer"/>
               <!-- The heads sit in a band of their own in this row; the rows under them fill
                    their own read-outs rather than continuing the band down. -->
               <panel class="instrument-column-band">
-                <flex id="column-heads" class="instrument-column-heads"/>
+                <flex id="column-heads" class="instrument-column-heads" ref="Context.ColumnHeadRow"/>
               </panel>
               <panel class="instrument-sounds-header-tail"/>
             </flex>
-            <flex id="sounds-empty" class="instrument-sounds-empty">
+            <flex id="sounds-empty" class="instrument-sounds-empty" ref="Context.EmptyList">
               <label class="empty-state-text" value="No sounds yet. Pick one below to start the instrument."/>
             </flex>
           </flex>
@@ -50,50 +54,50 @@
             <panel class="spacer"/>
             <flex class="filter-field">
               <label class="filter-field-icon" font="Lucide" value="&#xe151;"/>
-              <text-input id="filter-input" class="filter-field-input"/>
+              <text-input id="filter-input" class="filter-field-input" ref="Context.FilterInput"/>
             </flex>
           </flex>
 
           <scroll-view id="instrument-available">
-            <sound-picker id="instrument-available-picker"/>
+            <region id="instrument-available-picker" ref="Context.AvailablePickerSlot"/>
           </scroll-view>
         </flex>
 
         <!-- right: instrument-wide fields, then the selected sound's. Both sound-section and
              no-selection are here so one pass resolves them; the editor keeps one attached. -->
-        <flex id="right-column" class="instrument-editor-right">
-          <scroll-zone id="all-card" class="instrument-all-card">
+        <flex id="right-column" class="instrument-editor-right" ref="Context.RightColumn">
+          <scroll-zone id="all-card" class="instrument-all-card" ref="Context.AllCard">
             <flex class="instrument-all-header">
               <label class="instrument-section-title" value="All sounds"/>
               <!-- How many sounds the instrument has, kept by InstrumentEditor.cs. -->
               <flex class="info-chip">
-                <label id="all-count" class="info-chip-label" value=""/>
+                <label id="all-count" class="info-chip-label" ref="Context.AllCount" value=""/>
               </flex>
             </flex>
           </scroll-zone>
           <panel class="[rule,instrument-rule]"/>
-          <flex id="no-selection" class="instrument-no-selection">
+          <flex id="no-selection" class="instrument-no-selection" ref="Context.NoSelection">
             <label class="instrument-hint-label" value="Select a sound on the left to tune it."/>
           </flex>
-          <flex id="sound-section" class="instrument-sound-section">
-            <selected-sound-header id="selected-header"/>
-            <scroll-zone id="sound-fields" class="instrument-sound-fields"/>
-            <flex id="results" class="instrument-results"/>
+          <flex id="sound-section" class="instrument-sound-section" ref="Context.SoundSection">
+            <region id="selected-header" ref="Context.SelectedHeaderSlot"/>
+            <scroll-zone id="sound-fields" class="instrument-sound-fields" ref="Context.SoundFields"/>
+            <flex id="results" class="instrument-results" ref="Context.ResultsRow"/>
           </flex>
         </flex>
       </flex>
 
       <flex class="instrument-editor-footer">
-        <flex id="fine-chip" class="scroll-chip">
+        <flex id="fine-chip" class="scroll-chip" ref="Context.FineChip">
           <label class="scroll-chip-label" value=""/>
         </flex>
         <label class="instrument-footer-label" value="value by 0.1"/>
         <panel class="spacer"/>
         <!-- The Esc and Enter chips are added by InstrumentEditor.cs. -->
-        <button id="cancel-button" class="dialog-button">
+        <button id="cancel-button" class="dialog-button" ref="Context.CancelButton">
           <label value="Cancel"/>
         </button>
-        <button id="done-button" class="dialog-button-primary">
+        <button id="done-button" class="dialog-button-primary" ref="Context.DoneButton">
           <label value="Done"/>
         </button>
       </flex>

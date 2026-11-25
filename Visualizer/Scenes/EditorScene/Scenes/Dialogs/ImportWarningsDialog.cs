@@ -1,8 +1,8 @@
-using EditorScene.Scenes.Components;
 using EditorScene.Scenes.Views;
 using Sundex.Components.Abstractions;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
+using Sundex.Markup;
 using ThirtyDollarConverter.Editor;
 using ThirtyDollarConverter.Parser;
 using VisualizerScene.Objects.Playfield;
@@ -44,37 +44,33 @@ public sealed class ImportWarningsDialog
     public ImportWarningsDialog(UIContext context, string fileName, ImportMode mode, ImportWarnings warnings,
         PlayfieldSettings? look = null)
     {
-        var component = Markup.Build(context, "Scenes/Dialogs/Import Warnings Dialog/ImportWarningsDialog.snx.xml");
-        Element = component.GetID<FlexPanel>("import-warnings-dialog");
-        FaithfulButton = component.GetID<Button>("faithful-button");
-        KeepButton = component.GetID<Button>("keep-button");
+        new Markup.ImportWarningsDialog(new SundexContext<ImportWarningsDialog>(context, this)).Create();
 
-        component.GetID<Label>("title-label").SetTextContents(mode switch
+        TitleLabel.SetTextContents(mode switch
         {
             ImportMode.Track => "Imported as Piano Roll",
             ImportMode.Faithful => "Imported as a Faithful track",
             _ => "Imported as a project"
         });
         // The base name: the label font has no 🗿, and the extension says nothing the title doesn't.
-        component.GetID<Label>("file-label")
-            .SetTextContents(FaithfulPalette.Shorten(Path.GetFileNameWithoutExtension(fileName), FileNameLimit));
+        FileLabel.SetTextContents(FaithfulPalette.Shorten(Path.GetFileNameWithoutExtension(fileName), FileNameLimit));
 
-        Section("ignored-section", warnings.IgnoredEvents.Count > 0, section =>
-            Fill(section, component.GetID<FlexPanel>("ignored-grid"),
+        Section(IgnoredSection, warnings.IgnoredEvents.Count > 0, section =>
+            Fill(section, IgnoredGrid,
                 warnings.IgnoredEvents.Select(pair => (pair.Key, (int?)pair.Value)), MaxEventCells, look));
 
-        Section("unknown-section", warnings.UnknownSounds.Count > 0, section =>
+        Section(UnknownSection, warnings.UnknownSounds.Count > 0, section =>
         {
             // A faithful track keeps the step with nothing in it; the grid has nowhere to put one.
-            component.GetID<Label>("unknown-caption").SetTextContents(mode == ImportMode.Faithful
+            UnknownCaption.SetTextContents(mode == ImportMode.Faithful
                 ? "Not in the sample set, so they play as silent steps."
                 : "Not in the sample set, so they were left out.");
-            Fill(section, component.GetID<FlexPanel>("unknown-grid"),
+            Fill(section, UnknownGrid,
                 warnings.UnknownSounds.Select(name => (name, (int?)null)), MaxSoundCells, look);
         });
 
-        Section("quantized-section", warnings.QuantizedNotes > 0, _ =>
-            component.GetID<Label>("quantized-label").SetTextContents(
+        Section(QuantizedSection, warnings.QuantizedNotes > 0, _ =>
+            QuantizedLabel.SetTextContents(
                 $"{warnings.QuantizedNotes} note{(warnings.QuantizedNotes == 1 ? "" : "s")} moved to the nearest step."));
 
         // Only what a faithful track would have kept: it has no answer to an unknown sound.
@@ -87,7 +83,7 @@ public sealed class ImportWarningsDialog
         }
         else
         {
-            Element.RemoveChild(component.GetID<FlexPanel>("faithful-footer"));
+            Element.RemoveChild(FaithfulFooter);
             ((Panel)FaithfulButton.Parent!).RemoveChild(FaithfulButton);
         }
 
@@ -95,21 +91,31 @@ public sealed class ImportWarningsDialog
 
         return;
 
-        void Section(string id, bool shown, Action<FlexPanel> fill)
+        void Section(FlexPanel section, bool shown, Action<FlexPanel> fill)
         {
-            var section = component.GetID<FlexPanel>(id);
             if (shown) fill(section);
             else Element.RemoveChild(section);
         }
     }
 
     /// <summary>The dialog's root - what the owner mounts into a ModalLayer.</summary>
-    public FlexPanel Element { get; }
+    public FlexPanel Element { get; internal set; } = null!;
 
     /// <summary>Redoes the import as a Faithful Track - the quiet alternative. Out of the tree unless <see cref="OffersFaithful" />.</summary>
-    public Button FaithfulButton { get; }
+    public Button FaithfulButton { get; internal set; } = null!;
 
-    public Button KeepButton { get; }
+    public Button KeepButton { get; internal set; } = null!;
+
+    internal Label TitleLabel { get; set; } = null!;
+    internal Label FileLabel { get; set; } = null!;
+    internal FlexPanel IgnoredSection { get; set; } = null!;
+    internal FlexPanel IgnoredGrid { get; set; } = null!;
+    internal FlexPanel UnknownSection { get; set; } = null!;
+    internal Label UnknownCaption { get; set; } = null!;
+    internal FlexPanel UnknownGrid { get; set; } = null!;
+    internal FlexPanel QuantizedSection { get; set; } = null!;
+    internal Label QuantizedLabel { get; set; } = null!;
+    internal FlexPanel FaithfulFooter { get; set; } = null!;
 
     public bool OffersFaithful { get; }
 

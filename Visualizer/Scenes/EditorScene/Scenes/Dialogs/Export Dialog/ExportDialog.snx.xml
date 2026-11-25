@@ -1,20 +1,20 @@
-<sundex version="1.0">
+<sundex version="2.0" context="EditorScene.Scenes.Dialogs.ExportDialog">
   <style language="sundex" src="Scenes/Dialogs/Dialogs.snx.ss"/>
 
   <layout>
-    <flex id="export-dialog" class="dialog-frame">
+    <flex id="export-dialog" class="dialog-frame" ref="Context.Element">
       <flex class="dialog-header">
         <label class="dialog-title" value="Export"/>
-        <label id="project-label" class="dialog-subtitle" value=""/>
+        <label id="project-label" class="dialog-subtitle" ref="Context.ProjectLabel" value=""/>
         <panel class="spacer"/>
-        <button id="close-button" class="icon-button">
+        <button id="close-button" class="icon-button" ref="Context.CloseButton">
           <label class="icon-button-icon" font="Lucide" value="&#xe1b2;"/>
         </button>
       </flex>
 
       <!-- The two formats. ExportDialog.cs swaps export-card-idle/-selected as one is picked. -->
       <flex class="export-cards">
-        <flex id="tdw-card" class="[export-card,export-card-selected]">
+        <flex id="tdw-card" class="[export-card,export-card-selected]" ref="Context.TdwCard">
           <flex class="export-card-title">
             <!-- The key that picks it (ExportDialog.HandleKey), ahead of its name as on Import. -->
             <flex class="[key-chip,key-chip-on-card]">
@@ -28,7 +28,7 @@
           </flex>
           <label class="export-card-caption" value="Text for thirtydollar.website"/>
         </flex>
-        <flex id="wav-card" class="[export-card,export-card-idle]">
+        <flex id="wav-card" class="[export-card,export-card-idle]" ref="Context.WavCard">
           <flex class="export-card-title">
             <flex class="[key-chip,key-chip-on-card]">
               <label class="[key-chip-label,key-chip-label-on-quiet]" value="2"/>
@@ -44,35 +44,35 @@
       </flex>
 
       <!-- Holds the chosen format's options: ExportDialog.cs keeps one of the two in it. -->
-      <flex id="export-options">
-        <flex id="tdw-options" class="export-option-rows">
+      <flex id="export-options" ref="Context.Options">
+        <flex id="tdw-options" class="export-option-rows" ref="Context.TdwOptions">
           <panel class="export-row">
             <label class="[field-label,export-row-label]" value="Divider every"/>
-            <numeric-input id="divider-every-bars" class="export-row-input" value="2"/>
+            <numeric-input id="divider-every-bars" class="export-row-input" ref="Context.DividerEveryBars" value="2"/>
           </panel>
 
           <panel class="export-row">
             <!-- The default comes from SequenceStyle, so ExportDialog.cs sets it after build. -->
             <label class="[field-label,export-row-label]" value="!stop after"/>
-            <numeric-input id="migrate-to-stop" class="export-row-input"/>
+            <numeric-input id="migrate-to-stop" class="export-row-input" ref="Context.MigrateToStop"/>
           </panel>
 
           <flex class="export-line">
-            <checkbox id="divider-on-speed-changes" value="Divider on !speed changes"/>
+            <checkbox id="divider-on-speed-changes" ref="Context.DividerOnSpeedChanges" value="Divider on !speed changes"/>
           </flex>
         </flex>
 
         <!-- What goes into the file, in the rows the sequence options use. True per
              EditorPlayback.ExportWav: it mixes every track, muted or not. The length and track
              count are set by the owner; the length once it has been measured. -->
-        <flex id="wav-options" class="export-option-rows">
+        <flex id="wav-options" class="export-option-rows" ref="Context.WavOptions">
           <panel class="export-row">
             <label class="[field-label,export-row-label]" value="Length"/>
-            <label id="wav-length" class="[body-label,export-row-value]" value="Measuring…"/>
+            <label id="wav-length" class="[body-label,export-row-value]" ref="Context.WavLength" value="Measuring…"/>
           </panel>
           <panel class="export-row">
             <label class="[field-label,export-row-label]" value="Tracks"/>
-            <label id="wav-tracks" class="[body-label,export-row-value]" value=""/>
+            <label id="wav-tracks" class="[body-label,export-row-value]" ref="Context.WavTracks" value=""/>
           </panel>
           <panel class="export-row">
             <label class="[field-label,export-row-label]" value="Mute and solo"/>
@@ -83,17 +83,17 @@
 
       <!-- Removed by EditorInterface unless the project actually holds a wave track: a
            reference is played, never written, and neither export carries it. -->
-      <flex id="wave-note" class="export-note">
+      <flex id="wave-note" class="export-note" ref="Context.WaveNote">
         <label class="export-note-icon" font="Lucide" value="&#xe0f9;"/>
         <label class="export-note-label" value="Wave reference tracks are not exported."/>
       </flex>
 
       <!-- ExportDialog.cs puts the Esc and Enter chips on these. -->
       <flex class="dialog-actions">
-        <button id="cancel-button" class="dialog-button">
+        <button id="cancel-button" class="dialog-button" ref="Context.CancelButton">
           <label value="Cancel"/>
         </button>
-        <button id="export-button" class="dialog-button-primary">
+        <button id="export-button" class="dialog-button-primary" ref="Context.ExportButton">
           <label value="Export .tdw…"/>
         </button>
       </flex>

@@ -4,8 +4,8 @@ using Sundex.Components.Abstractions;
 using Sundex.Components.Inputs;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
+using Sundex.Markup;
 using ThirtyDollarConverter.Editor;
-using EditorScene.Scenes.Components;
 
 namespace EditorScene.Scenes.Dialogs;
 
@@ -25,33 +25,9 @@ public enum ExportFormat
 /// </summary>
 public sealed class ExportDialog
 {
-    private readonly FlexPanel _options;
-    private readonly FlexPanel _tdwCard;
-    private readonly FlexPanel _tdwOptions;
-    private readonly FlexPanel _wavCard;
-    private readonly FlexPanel _wavOptions;
-    private readonly Label _wavLength;
-    private readonly Label _wavTracks;
-
     public ExportDialog(UIContext context)
     {
-        var component = Markup.Build(context, "Scenes/Dialogs/Export Dialog/ExportDialog.snx.xml");
-        Element = component.GetID<FlexPanel>("export-dialog");
-        ProjectLabel = component.GetID<Label>("project-label");
-        DividerEveryBars = component.GetID<NumericInput>("divider-every-bars");
-        MigrateToStop = component.GetID<NumericInput>("migrate-to-stop");
-        DividerOnSpeedChanges = component.GetID<Checkbox>("divider-on-speed-changes");
-        ExportButton = component.GetID<Button>("export-button");
-        CancelButton = component.GetID<Button>("cancel-button");
-        CloseButton = component.GetID<Button>("close-button");
-        WaveNote = component.GetID<FlexPanel>("wave-note");
-        _wavLength = component.GetID<Label>("wav-length");
-        _wavTracks = component.GetID<Label>("wav-tracks");
-        _options = component.GetID<FlexPanel>("export-options");
-        _tdwOptions = component.GetID<FlexPanel>("tdw-options");
-        _wavOptions = component.GetID<FlexPanel>("wav-options");
-        _tdwCard = component.GetID<FlexPanel>("tdw-card");
-        _wavCard = component.GetID<FlexPanel>("wav-card");
+        new Markup.ExportDialog(new SundexContext<ExportDialog>(context, this)).Create();
 
         DividerEveryBars.Min = 0;
         DividerEveryBars.Max = 1024;
@@ -63,42 +39,49 @@ public sealed class ExportDialog
         MigrateToStop.AllowNull = true;
         MigrateToStop.Unit = "pauses";
 
-        // A checkbox builds its own label, so markup cannot put a class on it; the class and
-        // the sheet are applied by hand here, after the tree's own style pass.
-        DividerOnSpeedChanges.Label.Classes = ["muted-check-label"];
-        DividerOnSpeedChanges.Label.ApplyStyleSheet(component.StyleSheet!);
+        // A checkbox builds its own label, so markup cannot put a class on it; the class goes on
+        // here, and restyles the label from the sheet the tree's own style pass gave it.
+        DividerOnSpeedChanges.Label.SetClass("muted-check-label", true);
 
         KeyChip.Add(CancelButton, "Esc");
         KeyChip.Add(ExportButton, "Enter");
 
-        _tdwCard.UpdateCursorOnHover = true;
-        _wavCard.UpdateCursorOnHover = true;
-        _tdwCard.OnClick = _ => Format = ExportFormat.Tdw;
-        _wavCard.OnClick = _ => Format = ExportFormat.Wav;
-        _options.RemoveChild(_wavOptions);
+        TdwCard.UpdateCursorOnHover = true;
+        WavCard.UpdateCursorOnHover = true;
+        TdwCard.OnClick = _ => Format = ExportFormat.Tdw;
+        WavCard.OnClick = _ => Format = ExportFormat.Wav;
+        Options.RemoveChild(WavOptions);
     }
 
     /// <summary>The dialog's root - what the owner mounts into a ModalLayer.</summary>
-    public FlexPanel Element { get; }
+    public FlexPanel Element { get; internal set; } = null!;
 
     /// <summary>Beside the title: the project being exported.</summary>
-    public Label ProjectLabel { get; }
+    public Label ProjectLabel { get; internal set; } = null!;
 
-    public NumericInput DividerEveryBars { get; }
-    public Checkbox DividerOnSpeedChanges { get; }
-    public NumericInput MigrateToStop { get; }
+    public NumericInput DividerEveryBars { get; internal set; } = null!;
+    public Checkbox DividerOnSpeedChanges { get; internal set; } = null!;
+    public NumericInput MigrateToStop { get; internal set; } = null!;
 
     /// <summary>Exports in <see cref="Format" />; its label names it.</summary>
-    public Button ExportButton { get; }
+    public Button ExportButton { get; internal set; } = null!;
 
-    public Button CancelButton { get; }
-    public Button CloseButton { get; }
+    public Button CancelButton { get; internal set; } = null!;
+    public Button CloseButton { get; internal set; } = null!;
 
     /// <summary>
     ///     The "not exported" note for wave reference tracks. The owner removes it when the
     ///     project holds none, so it is never a line of text about something that isn't there.
     /// </summary>
-    public FlexPanel WaveNote { get; }
+    public FlexPanel WaveNote { get; internal set; } = null!;
+
+    internal FlexPanel Options { get; set; } = null!;
+    internal FlexPanel TdwCard { get; set; } = null!;
+    internal FlexPanel TdwOptions { get; set; } = null!;
+    internal FlexPanel WavCard { get; set; } = null!;
+    internal FlexPanel WavOptions { get; set; } = null!;
+    internal Label WavLength { get; set; } = null!;
+    internal Label WavTracks { get; set; } = null!;
 
     /// <summary>The chosen format: picks its card, shows its options and names the export action.</summary>
     public ExportFormat Format
@@ -110,13 +93,13 @@ public sealed class ExportDialog
             field = value;
 
             var tdw = value == ExportFormat.Tdw;
-            _tdwCard.SetClass("export-card-idle", !tdw);
-            _tdwCard.SetClass("export-card-selected", tdw);
-            _wavCard.SetClass("export-card-idle", tdw);
-            _wavCard.SetClass("export-card-selected", !tdw);
+            TdwCard.SetClass("export-card-idle", !tdw);
+            TdwCard.SetClass("export-card-selected", tdw);
+            WavCard.SetClass("export-card-idle", tdw);
+            WavCard.SetClass("export-card-selected", !tdw);
 
-            _options.RemoveChild(tdw ? _wavOptions : _tdwOptions);
-            _options.AddChild(tdw ? _tdwOptions : _wavOptions);
+            Options.RemoveChild(tdw ? WavOptions : TdwOptions);
+            Options.AddChild(tdw ? TdwOptions : WavOptions);
             ExportButton.Value = tdw ? "Export .tdw…" : "Export .wav…";
         }
     } = ExportFormat.Tdw;
@@ -124,7 +107,7 @@ public sealed class ExportDialog
     /// <summary>The audio's track count, for the .wav options.</summary>
     public void SetTracks(int count)
     {
-        _wavTracks.SetTextContents(count == 1 ? "1, alone in the file" : $"{count}, mixed into one file");
+        WavTracks.SetTextContents(count == 1 ? "1, alone in the file" : $"{count}, mixed into one file");
     }
 
     /// <summary>
@@ -133,7 +116,7 @@ public sealed class ExportDialog
     /// </summary>
     public void SetLength(long? ms)
     {
-        _wavLength.SetTextContents(ms is { } t ? $"{t / 60000}:{t / 1000 % 60:00}.{t % 1000 / 100}" : "Couldn't be measured");
+        WavLength.SetTextContents(ms is { } t ? $"{t / 60000}:{t / 1000 % 60:00}.{t % 1000 / 100}" : "Couldn't be measured");
     }
 
     /// <summary>1 and 2 pick a format. Only reaches the dialog while no field has focus.</summary>

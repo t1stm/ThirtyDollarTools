@@ -1,7 +1,7 @@
 using Sundex.Components.Abstractions;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
-using EditorScene.Scenes.Components;
+using Sundex.Markup;
 
 namespace EditorScene.Scenes.Dialogs;
 
@@ -19,28 +19,27 @@ public sealed class UnsavedChangesDialog
     public UnsavedChangesDialog(UIContext context, string projectName = "", string? projectPath = null,
         string title = "Save before leaving?", string? detail = null)
     {
-        var component = Markup.Build(context, "Scenes/Dialogs/Unsaved Changes Dialog/UnsavedChangesDialog.snx.xml");
-        Element = component.GetID<FlexPanel>("unsaved-changes-dialog");
-        SaveButton = component.GetID<Button>("save-button");
-        DiscardButton = component.GetID<Button>("discard-button");
-        CancelButton = component.GetID<Button>("cancel-button");
-        CloseButton = component.GetID<Button>("close-button");
+        new Markup.UnsavedChangesDialog(new SundexContext<UnsavedChangesDialog>(context, this)).Create();
 
-        component.GetID<Label>("unsaved-changes-title").SetTextContents(title);
-        component.GetID<Label>("project-name").SetTextContents(projectName);
-        component.GetID<Label>("project-path").SetTextContents(detail ?? Where(projectPath));
+        TitleLabel.SetTextContents(title);
+        ProjectName.SetTextContents(projectName);
+        ProjectPath.SetTextContents(detail ?? Where(projectPath));
 
         KeyChip.Add(CancelButton, "Esc");
         KeyChip.Add(SaveButton, "Enter");
     }
 
     /// <summary>The dialog's root - what the owner mounts into a ModalLayer.</summary>
-    public FlexPanel Element { get; }
+    public FlexPanel Element { get; internal set; } = null!;
 
-    public Button SaveButton { get; }
-    public Button DiscardButton { get; }
-    public Button CancelButton { get; }
-    public Button CloseButton { get; }
+    public Button SaveButton { get; internal set; } = null!;
+    public Button DiscardButton { get; internal set; } = null!;
+    public Button CancelButton { get; internal set; } = null!;
+    public Button CloseButton { get; internal set; } = null!;
+
+    internal Label TitleLabel { get; set; } = null!;
+    internal Label ProjectName { get; set; } = null!;
+    internal Label ProjectPath { get; set; } = null!;
 
     /// <summary>The card's second line: the path with the home directory as "~", or why there is none.</summary>
     internal static string Where(string? path)

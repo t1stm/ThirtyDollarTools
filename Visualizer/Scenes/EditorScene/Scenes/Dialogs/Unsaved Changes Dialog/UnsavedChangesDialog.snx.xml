@@ -1,14 +1,14 @@
-<sundex version="1.0">
+<sundex version="2.0" context="EditorScene.Scenes.Dialogs.UnsavedChangesDialog">
   <style language="sundex" src="Scenes/Dialogs/Dialogs.snx.ss"/>
 
   <layout>
-    <flex id="unsaved-changes-dialog" class="dialog-frame">
+    <flex id="unsaved-changes-dialog" class="dialog-frame" ref="Context.Element">
       <flex class="dialog-header">
         <!-- What is about to happen - leaving, opening another project - is set by
              UnsavedChangesDialog.cs. -->
-        <label id="unsaved-changes-title" class="dialog-title" value="Save before leaving?"/>
+        <label id="unsaved-changes-title" class="dialog-title" ref="Context.TitleLabel" value="Save before leaving?"/>
         <panel class="spacer"/>
-        <button id="close-button" class="icon-button">
+        <button id="close-button" class="icon-button" ref="Context.CloseButton">
           <label class="icon-button-icon" font="Lucide" value="&#xe1b2;"/>
         </button>
       </flex>
@@ -18,22 +18,22 @@
       <flex class="project-card">
         <label class="project-card-icon" font="Lucide" value="&#xe55e;"/>
         <flex class="project-card-text">
-          <clipped-label id="project-name" class="body-label"/>
-          <clipped-label id="project-path" class="project-card-path"/>
+          <clipped-label id="project-name" class="body-label" ref="Context.ProjectName"/>
+          <clipped-label id="project-path" class="project-card-path" ref="Context.ProjectPath"/>
         </flex>
       </flex>
 
       <!-- Discard stands alone at the left, so it is never the button next to Save. The
            Esc and Enter chips on Cancel and Save are added by UnsavedChangesDialog.cs. -->
       <flex class="dialog-actions-split">
-        <button id="discard-button" class="dialog-button-danger-quiet">
+        <button id="discard-button" class="dialog-button-danger-quiet" ref="Context.DiscardButton">
           <label class="danger-label" value="Discard changes"/>
         </button>
         <panel class="spacer"/>
-        <button id="cancel-button" class="dialog-button">
+        <button id="cancel-button" class="dialog-button" ref="Context.CancelButton">
           <label value="Cancel"/>
         </button>
-        <button id="save-button" class="dialog-button-primary">
+        <button id="save-button" class="dialog-button-primary" ref="Context.SaveButton">
           <label value="Save"/>
         </button>
       </flex>

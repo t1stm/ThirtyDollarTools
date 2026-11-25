@@ -2,9 +2,6 @@ using EditorScene.Scenes.Dialogs;
 using EditorScene.Scenes.Layout;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
-using Sundex.Engine.AssetManagement.Extensions;
-using Sundex.Engine.AssetManagement.Types.Asset;
-using Sundex.Markup;
 
 namespace EditorScene.Tests;
 
@@ -22,16 +19,13 @@ public class MinResolutionLayoutTests
 
     private readonly EditorTestContext _context = new();
 
-    private FlexPanel Panel(string document, string id)
+    /// <summary>A grid panel on its own. Its views' regions stay empty: the bar above them is what's measured.</summary>
+    private FlexPanel Panel(string document)
     {
-        var markup = new SundexContext(_context);
-        // The grid views need an EditorState and a GL context; the bar above them doesn't.
-        foreach (var tag in new[] { "track-editor-view", "faithful-palette", "faithful-sequence" })
-            markup.RegisterElementFactory(tag, ctx => new Panel(ctx));
-
-        var source = _context.AssetProvider.LoadString($"Scenes/{document}.snx.xml", StorageLocation.Assembly);
-
-        return markup.NewComponent(source).GetID<FlexPanel>(id);
+        var markup = _context.EditorMarkup();
+        return (FlexPanel)(document == nameof(Markup.TrackEditorPanel)
+            ? new Markup.TrackEditorPanel(markup).Create()
+            : new Markup.FaithfulPanel(markup).Create());
     }
 
     private static FlexPanel ToolBar(FlexPanel panel)
@@ -45,11 +39,11 @@ public class MinResolutionLayoutTests
     ///     right edge paints over the inspector column and, being drawn later, eats its clicks.
     /// </summary>
     [Theory]
-    [InlineData("Layout/Track Editor Panel/TrackEditorPanel", "track-editor-panel")]
-    [InlineData("Layout/Faithful Panel/FaithfulPanel", "faithful-panel")]
-    public void ToolBarChildren_StayInsideTheGridArea_AtTheMinimumWidth(string document, string id)
+    [InlineData(nameof(Markup.TrackEditorPanel))]
+    [InlineData(nameof(Markup.FaithfulPanel))]
+    public void ToolBarChildren_StayInsideTheGridArea_AtTheMinimumWidth(string document)
     {
-        var panel = Panel(document, id);
+        var panel = Panel(document);
         panel.Width = GridWidthAt1080;
         panel.Height = 620;
         panel.Layout();
@@ -73,7 +67,7 @@ public class MinResolutionLayoutTests
     [Fact]
     public void OpenedTrackName_KeepsAUsableWidth_AtTheMinimumWidth()
     {
-        var panel = Panel("Layout/Track Editor Panel/TrackEditorPanel", "track-editor-panel");
+        var panel = Panel(nameof(Markup.TrackEditorPanel));
         panel.Width = GridWidthAt1080;
         panel.Height = 620;
         panel.Layout();

@@ -1,4 +1,4 @@
-<sundex version="1.0" component="transport-section">
+<sundex version="2.0" context="EditorScene.Scenes.EditorInterface">
   <style language="sundex" src="Scenes/Layout/Transport Section/TransportSection.snx.ss"/>
 
   <layout>
@@ -6,23 +6,23 @@
       <panel class="rule"/>
 
       <flex class="transport-progress-row">
-        <label id="transport-elapsed" class="caption-label" value="0:00"/>
-        <progress id="transport-progress"/>
-        <label id="transport-total" class="caption-label" value="0:00"/>
+        <label id="transport-elapsed" class="caption-label" ref="Context.TransportElapsed" value="0:00"/>
+        <progress id="transport-progress" ref="Context.TransportProgress"/>
+        <label id="transport-total" class="caption-label" ref="Context.TransportTotal" value="0:00"/>
       </flex>
 
       <flex class="transport-buttons-row">
-        <button id="transport-play" class="[transport-button,transport-half]">
+        <button id="transport-play" class="[transport-button,transport-half]" ref="Context.TransportPlay">
           <label value="Play"/>
         </button>
-        <button id="transport-stop" class="[transport-button,transport-half]">
+        <button id="transport-stop" class="[transport-button,transport-half]" ref="Context.TransportStop">
           <label value="Stop"/>
         </button>
       </flex>
 
       <panel class="rule"/>
 
-      <button id="transport-back" class="[transport-button,transport-full]">
+      <button id="transport-back" class="[transport-button,transport-full]" ref="Context.TransportBack">
         <label value="Back"/>
       </button>
     </flex>

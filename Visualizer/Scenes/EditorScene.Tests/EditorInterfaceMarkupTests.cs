@@ -1,11 +1,9 @@
+using EditorScene.Scenes;
+using EditorScene.Scenes.Components;
 using EditorScene.State;
+using EditorScene.Scenes.Views;
 using Sundex.Components.Abstractions;
 using Sundex.Components.Panels;
-using Sundex.Components.Scroll;
-using Sundex.Engine.AssetManagement.Extensions;
-using Sundex.Engine.AssetManagement.Types.Asset;
-using Sundex.Markup;
-using EditorScene.Scenes.Views;
 
 // UIContext stores its providers in static fields (see Sundex.Components.Tests),
 // so this suite must also run sequentially.
@@ -14,145 +12,48 @@ using EditorScene.Scenes.Views;
 namespace EditorScene.Tests;
 
 /// <summary>
-///     Headless smoke test: the editor's snx layout + stylesheet parse and the ids the
-///     code-behind looks up exist. A stylesheet typo otherwise only surfaces when the
-///     scene is opened.
+///     Headless smoke test of the editor's root document. Its classes, tags and handles are
+///     checked when it compiles; what's left is that the build fills every handle the editor
+///     reads and that the C# views take their regions' places.
 /// </summary>
 public class EditorInterfaceMarkupTests
 {
     private readonly EditorTestContext _context = new();
 
-    /// <summary>Loads a document by its path under Scenes/ (e.g. "Layout/Hint Bar/HintBar").</summary>
-    private static string Load(UIContext context, string name)
-    {
-        return context.AssetProvider.LoadString($"Scenes/{name}.snx.xml", StorageLocation.Assembly);
-    }
-
-    /// <summary>
-    ///     Mirrors EditorInterface's constructor: every name the root resolves - factory
-    ///     tags and imported components alike - registered before the root is built.
-    /// </summary>
-    private SundexContext BuildableContext()
-    {
-        var markup = new SundexContext(_context);
-        // Stubs, not the real views: this suite is about the markup, and the views need
-        // an EditorState and a GL context the headless harness has no business building.
-        markup.RegisterElementFactory("track-list", ctx => new ScrollView(ctx));
-        foreach (var tag in new[]
-                 { "arrangement-view", "lane-header", "track-editor-view", "sound-picker", "faithful-palette", "faithful-sequence" })
-            markup.RegisterElementFactory(tag, ctx => new Panel(ctx));
-        foreach (var name in new[]
-                 {
-                     "Layout/Editor Header/EditorHeader",
-                     "Layout/Transport Section/TransportSection",
-                     "Layout/Hint Bar/HintBar",
-                     "Layout/Arrangement Panel/ArrangementPanel",
-                     "Layout/Track Editor Panel/TrackEditorPanel",
-                     "Layout/Faithful Panel/FaithfulPanel",
-                     "Layout/Inspector Shell/InspectorShell",
-                     "Dialogs/Sound Filter/SoundFilter"
-                 })
-            markup.NewComponent(Load(_context, name));
-        return markup;
-    }
-
-    /// <summary>The imported region <paramref name="root" /> holds under <paramref name="name" />.</summary>
-    private static SundexComponent Child(SundexComponent root, string name)
-    {
-        return (SundexComponent)Assert.Single(root.Children, child => child.Name == name);
-    }
-
     [Fact]
-    public void EditorInterfaceMarkup_ParsesAndRegistersAllWiredIds()
+    public void Root_AssignsEveryHandle()
     {
-        var component = BuildableContext().NewComponent(Load(_context, "Layout/Editor Interface/EditorInterface"));
+        var markup = _context.EditorMarkup();
+        new Markup.EditorInterface(markup).Create();
 
-        string[] wired = ["track-column", "grid-area", "inspector-column"];
-        foreach (var id in wired)
-            Assert.True(component.RegisteredIDs.ContainsKey(id), $"markup lost id \"{id}\"");
+        var unset = typeof(EditorInterface)
+            .GetProperties(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                           System.Reflection.BindingFlags.NonPublic)
+            .Where(property => property.PropertyType.IsAssignableTo(typeof(UIElement)))
+            .Where(property => property.GetValue(markup.Context) == null)
+            .Select(property => property.Name);
+
+        Assert.Empty(unset);
     }
 
     /// <summary>
-    ///     EditorInterface binds each region's controls through the child component's ID map.
-    /// </summary>
-    [Theory]
-    [InlineData("editor-header", "editor-header", "editor-header-bar", "project-menu-button", "project-name",
-        "project-bpm", "save-slot", "save-button", "file-slot", "file-actions", "new-button", "open-button")]
-    [InlineData("transport-section", "transport-progress", "transport-elapsed", "transport-total",
-        "transport-play", "transport-stop", "transport-back")]
-    [InlineData("hint-bar", "hint-bar", "hint-gutter", "hint-lines", "hint-label")]
-    [InlineData("arrangement-panel", "arrangement-panel")]
-    [InlineData("track-editor-panel", "track-editor-panel", "opened-track-name", "instrument-button",
-        "back-to-arrangement")]
-    [InlineData("faithful-panel", "faithful-panel", "faithful-body", "opened-track-name",
-        "back-to-arrangement")]
-    [InlineData("inspector-shell", "inspector-panel", "inspector-rows", "inspector-status-bar",
-        "inspector-status-label")]
-    [InlineData("sound-filter", "sound-filter-modal", "sound-filter-frame", "sound-filter-list",
-        "sound-filter-done")]
-    public void ImportedRegions_RegisterTheirIdsOnTheChildComponent(string name, params string[] wired)
-    {
-        var root = BuildableContext().NewComponent(Load(_context, "Layout/Editor Interface/EditorInterface"));
-        var child = Child(root, name);
-
-        foreach (var id in wired)
-        {
-            Assert.True(child.RegisteredIDs.ContainsKey(id), $"markup lost id \"{id}\"");
-            Assert.DoesNotContain(id, root.RegisteredIDs.Keys);
-        }
-    }
-
-    /// <summary>
-    ///     A class in markup that no sheet defines is silent - the element keeps its bare
-    ///     framework defaults and renders wrong. StyleSelectorTests guards that for
-    ///     code-built elements, but every region of the editor is markup now, so the same
-    ///     check has to run here. Against each component's *own* sheet, not the root's:
-    ///     EditorHeader.snx.ss defines header-divider locally and the root no longer sees it.
-    ///     Ids are deliberately not checked - a markup id is a handle for its document's
-    ///     logic (transport-elapsed, inspector-status-label), not a promise of a rule.
+    ///     A view swapped in for a region keeps the class it set on itself, takes the region's
+    ///     after it, and is styled through both by the document's sheet. Both halves are
+    ///     load-bearing and neither is visible from the markup: the grid's line and block colors
+    ///     are settings on the view (class note-canvas, set in its constructor).
     /// </summary>
     [Fact]
-    public void EveryClassInMarkup_IsDefinedByItsOwnComponentsSheet()
+    public void AViewFillingARegion_KeepsItsOwnClass_AndIsStyledThroughIt()
     {
-        var root = BuildableContext().NewComponent(Load(_context, "Layout/Editor Interface/EditorInterface"));
-        var missing = new List<string>();
+        var markup = _context.EditorMarkup();
+        var panel = (FlexPanel)new Markup.TrackEditorPanel(markup).Create();
+        var slot = markup.Context.TrackEditorSlot;
+        var index = panel.Children.IndexOf(slot);
 
-        foreach (var component in root.Children.Cast<SundexComponent>().Prepend(root))
-            foreach (var cls in component.RegisteredClasses.Keys)
-                if (component.StyleSheet?.Classes.ContainsKey(cls) != true)
-                    missing.Add($"{component.Name ?? "root"}: class {cls}");
+        var view = Placeholder.Fill(slot, new TrackEditorView(_context, new EditorState()));
 
-        Assert.Empty(missing);
-    }
-
-    /// <summary>
-    ///     Registration order is load-bearing and a second build must not depend on the
-    ///     first - the builder rebuilds each usage site from the retained document.
-    /// </summary>
-    [Fact]
-    public void Root_BuildsTwiceWithoutThrowing()
-    {
-        var markup = BuildableContext();
-        markup.NewComponent(Load(_context, "Layout/Editor Interface/EditorInterface"));
-        markup.NewComponent(Load(_context, "Layout/Editor Interface/EditorInterface"));
-    }
-
-    /// <summary>
-    ///     A factory-built view keeps the class it set on itself and is styled through it.
-    ///     Both halves are load-bearing and neither is visible from the markup: the grid's line
-    ///     and block colors are settings on the view (class note-canvas, set in its
-    ///     constructor), so the builder must add markup's classes to the element's own rather
-    ///     than replace them.
-    /// </summary>
-    [Fact]
-    public void AFactoryBuiltView_KeepsItsOwnClass_AndIsStyledThroughIt()
-    {
-        var state = new EditorState();
-        var view = new TrackEditorView(_context, state);
-        var markup = new SundexContext(_context);
-        markup.RegisterElementFactory("track-editor-view", _ => view);
-        markup.NewComponent(Load(_context, "Layout/Track Editor Panel/TrackEditorPanel"));
-
+        Assert.Same(view, panel.Children[index]);
+        Assert.Same(panel, view.Parent);
         // grid-view from the markup, note-canvas from the constructor - in that order.
         Assert.Equal(["note-canvas", "grid-view"], view.Classes);
         Assert.NotEqual(default, view.StepLineColor);

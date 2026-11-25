@@ -16,11 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Scenes\**\*.snx.xml"/>
-    <!-- Globs, not per-file entries: a missing line is not a build error, the asset load
-         just returns nothing and the component fails at runtime. The shared style
-         vocabulary lives in Scenes\Styles, component-specific rules next to the markup
-         they style. -->
+    <!-- Only the sheets ship: the markup is 2.0, compiled into the build. A glob, not
+         per-file entries: a missing line is not a build error, the asset load just returns
+         nothing and the component fails at runtime. The shared style vocabulary lives in
+         Scenes\Styles, component-specific rules next to the markup they style. -->
     <EmbeddedResource Include="Scenes\**\*.snx.ss"/>
   </ItemGroup>
 

@@ -1,4 +1,3 @@
-using EditorScene.Scenes;
 using EditorScene.Scenes.Dialogs;
 using OpenTK.Windowing.Common;
 using OpenTK.Windowing.GraphicsLibraryFramework;
@@ -129,7 +128,7 @@ public class DialogHostTests
 
     public static TheoryData<string> DialogDocuments() =>
     [
-        .. typeof(EditorInterface).Assembly.GetManifestResourceNames()
+        .. typeof(DialogHostTests).Assembly.GetManifestResourceNames()
             .Where(n => n.Contains(".Dialogs.") && n.EndsWith(".snx.xml"))
     ];
 
@@ -138,7 +137,7 @@ public class DialogHostTests
     [MemberData(nameof(DialogDocuments))]
     public void EveryDialogDocument_OpensWithAHeaderAndACloseButton(string resource)
     {
-        using var stream = typeof(EditorInterface).Assembly.GetManifestResourceStream(resource)!;
+        using var stream = typeof(DialogHostTests).Assembly.GetManifestResourceStream(resource)!;
         var xml = new StreamReader(stream).ReadToEnd();
 
         // The instrument editor's first row is its name field, with the × at its end.

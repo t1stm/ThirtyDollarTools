@@ -1,29 +1,31 @@
-<sundex version="1.0" component="faithful-panel">
+<sundex version="2.0" context="EditorScene.Scenes.EditorInterface">
   <style language="sundex" src="Scenes/Layout/Faithful Panel/FaithfulPanel.snx.ss"/>
 
   <layout>
-    <flex id="faithful-panel" class="grid-panel">
+    <flex id="faithful-panel" class="grid-panel" ref="Context.FaithfulPanel">
       <!-- Same bar as the note editor's, minus its instrument button: the palette is the
            instrument list. -->
       <flex class="tool-bar">
-        <button id="back-to-arrangement">
+        <button id="back-to-arrangement" ref="Context.FaithfulBack">
           <label value="← Arrangement"/>
         </button>
-        <text-input id="opened-track-name"/>
+        <text-input id="opened-track-name" ref="Context.FaithfulTrackName"/>
       </flex>
-      <flex id="faithful-body" class="faithful-body">
-        <faithful-palette/>
+      <flex id="faithful-body" class="faithful-body" ref="Context.FaithfulBody">
+        <!-- EditorInterface puts the FaithfulPalette here: it needs the editor's state. -->
+        <region ref="Context.FaithfulPaletteSlot"/>
         <!-- The palette builds its own two boxes; the sequence's is here because its
-             scroller is a registered element, not something the palette owns. -->
+             scroller is a view of its own, not something the palette owns. -->
         <flex class="[faithful-section,faithful-section-sequence]">
           <flex class="faithful-section-bar">
             <label class="sound-section-header" value="Sequence"/>
             <panel class="spacer"/>
-            <button id="faithful-follow" class="faithful-follow-button">
+            <button id="faithful-follow" class="faithful-follow-button" ref="Context.FaithfulFollow">
               <label class="follow-label" value="Follow scroll"/>
             </button>
           </flex>
-          <faithful-sequence/>
+          <!-- EditorInterface puts the FaithfulSequence here. -->
+          <region ref="Context.FaithfulSequenceSlot"/>
         </flex>
       </flex>
     </flex>

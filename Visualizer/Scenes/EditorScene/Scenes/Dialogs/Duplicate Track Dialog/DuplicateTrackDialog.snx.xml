@@ -1,13 +1,13 @@
-<sundex version="1.0">
+<sundex version="2.0" context="EditorScene.Scenes.Dialogs.DuplicateTrackDialog">
   <style language="sundex" src="Scenes/Dialogs/Dialogs.snx.ss"/>
 
   <layout>
-    <flex id="duplicate-track-dialog" class="dialog-frame">
+    <flex id="duplicate-track-dialog" class="dialog-frame" ref="Context.Element">
       <flex class="dialog-header">
         <label class="dialog-title" value="Duplicate track"/>
         <!-- The track being copied, set by DuplicateTrackDialog.cs. -->
         <flex class="info-chip">
-          <label id="source-label" class="info-chip-label" value=""/>
+          <label id="source-label" class="info-chip-label" ref="Context.SourceLabel" value=""/>
         </flex>
         <panel class="spacer"/>
         <button id="close-button" class="icon-button">
@@ -18,15 +18,15 @@
       <flex class="dialog-row">
         <label class="field-label" value="Name"/>
         <!-- Prefilled with the copy's suggested name by DuplicateTrackDialog.cs after the build. -->
-        <text-input id="duplicate-name-input"/>
+        <text-input id="duplicate-name-input" ref="Context.NameInput"/>
       </flex>
 
       <!-- The Esc and Enter chips are added by DuplicateTrackDialog.cs. -->
       <flex class="dialog-actions">
-        <button id="cancel-button" class="dialog-button">
+        <button id="cancel-button" class="dialog-button" ref="Context.CancelButton">
           <label value="Cancel"/>
         </button>
-        <button id="duplicate-button" class="dialog-button-primary">
+        <button id="duplicate-button" class="dialog-button-primary" ref="Context.DuplicateButton">
           <label value="Duplicate"/>
         </button>
       </flex>

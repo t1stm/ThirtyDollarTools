@@ -1,45 +1,45 @@
-<sundex version="1.0">
+<sundex version="2.0" context="EditorScene.Scenes.Dialogs.ActionValueDialog">
   <style language="sundex" src="Scenes/Dialogs/Dialogs.snx.ss"/>
 
   <layout>
-    <flex id="action-value-dialog" class="dialog-frame">
+    <flex id="action-value-dialog" class="dialog-frame" ref="Context.Element">
       <flex class="dialog-header">
         <!-- Title, token and description are set by ActionValueDialog.cs. -->
-        <label id="title-label" class="dialog-title" value=""/>
+        <label id="title-label" class="dialog-title" ref="Context.TitleLabel" value=""/>
         <flex class="info-chip">
-          <label id="token-label" class="info-chip-label" value=""/>
+          <label id="token-label" class="info-chip-label" ref="Context.TokenLabel" value=""/>
         </flex>
         <panel class="spacer"/>
-        <button id="close-button" class="icon-button">
+        <button id="close-button" class="icon-button" ref="Context.CloseButton">
           <label class="icon-button-icon" font="Lucide" value="&#xe1b2;"/>
         </button>
       </flex>
-      <label id="description-label" class="action-description" value=""/>
+      <label id="description-label" class="action-description" ref="Context.DescriptionLabel" value=""/>
 
       <!-- The slot drawn where it lands, between the track's own slots around it.
            ActionValueDialog.cs puts the canvas in. -->
-      <flex id="action-strip" class="action-strip"/>
+      <flex id="action-strip" class="action-strip" ref="Context.StripBox"/>
 
       <!-- ActionValueDialog.cs sets the body's height per action, and fills the list (modes,
            common values, targets or colors) and the card (fields, preview, facts). -->
-      <flex id="action-body" class="action-body">
-        <flex id="action-list-column" class="action-list-column">
-          <label id="action-list-label" class="cut-column-label" value=""/>
-          <flex id="action-list" class="action-list"/>
+      <flex id="action-body" class="action-body" ref="Context.Body">
+        <flex id="action-list-column" class="action-list-column" ref="Context.ActionListColumn">
+          <label id="action-list-label" class="cut-column-label" ref="Context.ActionListLabel" value=""/>
+          <flex id="action-list" class="action-list" ref="Context.ActionList"/>
         </flex>
-        <flex id="action-card" class="action-card"/>
+        <flex id="action-card" class="action-card" ref="Context.Card"/>
       </flex>
 
       <!-- The TDW text Save writes, then Cancel and Add/Save. ActionValueDialog.cs puts the Esc
            and Enter chips on the buttons. -->
       <flex class="dialog-actions-split">
-        <label id="tdw-label" class="action-tdw" value=""/>
+        <label id="tdw-label" class="action-tdw" ref="Context.TdwLabel" value=""/>
         <panel class="spacer"/>
-        <button id="cancel-button" class="dialog-button">
+        <button id="cancel-button" class="dialog-button" ref="Context.CancelButton">
           <label value="Cancel"/>
         </button>
-        <button id="save-button" class="dialog-button-primary">
-          <label id="save-label" value="Add"/>
+        <button id="save-button" class="dialog-button-primary" ref="Context.SaveButton">
+          <label id="save-label" ref="Context.SaveLabel" value="Add"/>
         </button>
       </flex>
     </flex>

@@ -1,9 +1,11 @@
 // The top bar's own sheet: where things sit. How the buttons look - header-button and the
-// menu button, with their hover and open states - is in Controls.snx.ss, because those
-// states are applied at runtime from the root's sheet, which never sees this file's rules.
+// menu button, with their hover and open states - is in Controls.snx.ss. The header is a
+// 2.0 document, so the root's sheet never reaches it: Panels.snx.ss is here for the
+// Draw/Select switch (tool-switch) that EditorHeaderController puts on the bar.
 // The alias is declared here rather than inherited: aliases are file-local, so
 // Controls.snx.ss's import of the theme does not bring `$theme` into this file.
 import "Scenes/Styles/Controls.snx.ss";
+import "Scenes/Styles/Panels.snx.ss";
 import "Scenes/Styles/Theme.snx.ss" as theme;
 
 id editor-header {
