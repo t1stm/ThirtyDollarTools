@@ -71,7 +71,7 @@ public class DrumMaster(GameRuntime runtime, ThirtyDollarWorkflow workflow) : Sc
 
     public void AddLane()
     {
-        var lane = new TaikoLaneConfiguration(_sundexContext.UIContext, _sundexContext)
+        var lane = new TaikoLaneConfiguration(_sundexContext.UIContext, _soundList)
         {
             OnDeleteRequested = QueueDeletion
         };

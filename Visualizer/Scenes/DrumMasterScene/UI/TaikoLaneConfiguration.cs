@@ -5,17 +5,17 @@ using Sundex.Components.Abstractions;
 using Sundex.Components.Abstractions.Values;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
-using Sundex.Markup;
-using Sundex.Markup.Abstract;
 using Sundex.Engine.Input;
 
 namespace DrumMasterScene.UI;
 
 public class TaikoLaneConfiguration : FlexPanel
 {
-    public TaikoLaneConfiguration(UIContext context, ISundexContext? sundexContext = null) : base(context)
+    private readonly SoundList _soundList;
+
+    public TaikoLaneConfiguration(UIContext context, SoundList soundList) : base(context)
     {
-        SundexContext = sundexContext;
+        _soundList = soundList;
         LaneLabel = new Label(context, "Taiko Lane")
         {
             FontSizePx = 24
@@ -70,7 +70,6 @@ public class TaikoLaneConfiguration : FlexPanel
     public Label LaneLabel { get; }
     public FlexPanel DropZone { get; }
     public List<string> SelectedSounds { get; } = [];
-    public ISundexContext? SundexContext { get; }
     public Action<UIElement>? OnDeleteRequested { get; set; }
 
     public override LiteralOrComputable Width { get; set; } = LiteralOrComputable.Percent(100);
@@ -80,23 +79,12 @@ public class TaikoLaneConfiguration : FlexPanel
     public override float Spacing { get; set; } = 5;
     public override float Padding { get; set; } = 10;
 
+    /// <summary>Moves this lane's sounds back to the sound list they were dragged from.</summary>
     public void ReturnChildren()
     {
-        var children = DropZone.Children.ToArray();
-        if (SundexContext is not SundexContext sundexContext) return;
-
-        foreach (var child in children)
-        {
-            if (child is not SoundListElement element) continue;
-            if (sundexContext.LoadedComponents.TryGetValue("available-sounds", out var component) &&
-                component.Element is SoundList soundList)
-            {
-                soundList.AddChild(element);
-                continue;
-            }
-
-            DropZone.RemoveChild(child);
-        }
+        foreach (var child in DropZone.Children.ToArray())
+            if (child is SoundListElement element)
+                _soundList.AddChild(element);
 
         SelectedSounds.Clear();
     }
