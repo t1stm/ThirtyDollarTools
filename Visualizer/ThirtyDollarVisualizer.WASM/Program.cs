@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 
@@ -11,13 +12,30 @@ internal static partial class Program
 
     private static void Main() { }
 
-    /// <param name="workspaceEntries">The picked folder's files and folders, as workspace.js lists them.</param>
+    /// <param name="workspaceEntries">The working folder's files and folders, as workspace.js lists them.</param>
     /// <param name="verify">Whether the page checks for WebGL errors and reports its state, for the browser check.</param>
     [JSExport]
     internal static void Start(int width, int height, int pixelsWide, int pixelsHigh, string assetBaseUri,
         string workspaceEntries, bool verify) =>
         _host = new BrowserHost((width, height), (pixelsWide, pixelsHigh), new Uri(assetBaseUri),
             BrowserWorkspace.Mount(workspaceEntries), verify);
+
+    /// <summary>Zips the files in the browser's storage, for the start page's "Download all".</summary>
+    /// <param name="files">Objects whose <c>bytes</c> hold the files at <paramref name="paths" />.</param>
+    [JSExport]
+    internal static byte[] Zip(string[] paths, [JSMarshalAs<JSType.Array<JSType.Object>>] JSObject[] files)
+    {
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create))
+            foreach (var (path, file) in paths.Zip(files))
+            {
+                using var entry = zip.CreateEntry(path).Open();
+                entry.Write(file.GetPropertyAsByteArray("bytes"));
+                file.Dispose();
+            }
+
+        return buffer.ToArray();
+    }
 
     [JSExport]
     internal static void Resize(int width, int height, int pixelsWide, int pixelsHigh) =>

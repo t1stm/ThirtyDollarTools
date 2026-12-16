@@ -5,9 +5,10 @@ using Shared;
 namespace ThirtyDollarVisualizer.WASM;
 
 /// <summary>
-///     The folder the user picked. Its listing sits in the virtual filesystem under
-///     <see cref="Root" /> as empty entries, so the pickers can browse it without the browser
-///     reading every file; a file's contents come from the folder when it is opened.
+///     The folder the user picked, or one in the browser's own storage where there is no folder
+///     picker; workspace.js reads and writes both the same way. Its listing sits in the virtual
+///     filesystem under <see cref="Root" /> as empty entries, so the pickers can browse it without
+///     the browser reading every file; a file's contents come from the folder when it is opened.
 /// </summary>
 [SupportedOSPlatform("browser")]
 internal sealed class BrowserWorkspace : Workspace
@@ -56,7 +57,7 @@ internal sealed class BrowserWorkspace : Workspace
         var relative = Path.GetRelativePath(MountPoint, Path.GetFullPath(path, MountPoint));
         if (relative is "." or ".." || Path.IsPathRooted(relative) ||
             relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            throw new IOException("The path is outside the selected folder.");
+            throw new IOException("The path is outside the working folder.");
         return relative.Replace(Path.DirectorySeparatorChar, '/');
     }
 

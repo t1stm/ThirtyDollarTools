@@ -62,6 +62,25 @@
     #start:enabled:active { transform: translateY(2px); box-shadow: 0 1px 0 #2a3596; }
     #start:focus-visible { outline: 3px solid #eef0fa; outline-offset: 4px; }
     #start:disabled { opacity: 0.7; cursor: wait; }
+
+    #files { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #2a3596; }
+    h2 { margin: 0; font-size: 1.125rem; }
+    #file-list { max-height: 40dvh; margin: 0.75rem 0 0; padding: 0; overflow: auto; list-style: none; }
+    #file-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.25rem 0; }
+    #file-list span { flex: 1 1 10rem; overflow-wrap: anywhere; }
+    #files button {
+      min-height: 44px;
+      padding: 0.5rem 0.75rem;
+      background: transparent;
+      color: #eef0fa;
+      border: 1px solid #2a3596;
+      border-radius: 6px;
+      font: inherit;
+      cursor: pointer;
+    }
+    #files button:hover { background: #2a3596; }
+    #files button:focus-visible { outline: 3px solid #eef0fa; outline-offset: -3px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
   </style>
 </head>
 <body>
@@ -69,9 +88,18 @@
   <main id="status">
     <div class="setup">
       <h1>Thirty Dollar Visualizer</h1>
-      <p>Choose a folder with your Thirty Dollar Website saves, or create an empty one to start fresh. The Visualizer opens and saves files in that folder.</p>
+      <p id="intro">Choose a folder with your Thirty Dollar Website saves, or create an empty one to start fresh. The Visualizer opens and saves files in that folder.</p>
       <button id="start" type="button" hidden>Choose working folder</button>
       <p id="message" role="status">Loading the Visualizer…</p>
+      <section id="files" aria-labelledby="files-title" hidden>
+        <h2 id="files-title">Your files</h2>
+        <ul id="file-list"></ul>
+        <div class="actions">
+          <button id="add-files" type="button">Add files</button>
+          <button id="download-all" type="button">Download all</button>
+        </div>
+        <input id="file-picker" type="file" multiple hidden>
+      </section>
     </div>
   </main>
 </body>

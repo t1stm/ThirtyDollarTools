@@ -1,5 +1,6 @@
 import { dotnet } from './_framework/dotnet.js';
-import { chooseWorkspace } from './workspace.js';
+import { showFiles } from './files.js';
+import { chooseWorkspace, picksFolder } from './workspace.js';
 
 const canvas = document.getElementById('sundex');
 const status = document.getElementById('status');
@@ -48,6 +49,14 @@ async function setup() {
     const exports = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName);
     const visualizer = exports.ThirtyDollarVisualizer.WASM.Program;
     message.textContent = '';
+    if (!picksFolder) {
+        document.getElementById('intro').textContent = 'This browser can’t open a folder on your device, so ' +
+            'the Visualizer keeps your files in the browser’s own storage. Clearing this site’s data deletes them. ' +
+            'Exports are downloaded too. For projects, save and reload the page to come back to this list.';
+        start.textContent = 'Start';
+        await showFiles((paths, contents) => visualizer.Zip(paths, contents))
+            .catch(error => { message.textContent = String(error); });
+    }
     start.hidden = false;
 
     start.addEventListener('click', async () => {

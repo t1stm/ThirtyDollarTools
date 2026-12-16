@@ -4,7 +4,7 @@ namespace Shared;
 
 /// <summary>
 ///     Where the tools open and save the user's files. This one is the local disk; the browser
-///     build swaps in the folder the user picked. The disk's calls complete before they return,
+///     build swaps in its working folder. The disk's calls complete before they return,
 ///     so code that awaits them runs straight through on the desktop.
 /// </summary>
 public class Workspace
