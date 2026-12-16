@@ -90,6 +90,7 @@ public sealed partial class ArrangementView : Panel
 
     private readonly List<ClipBlock> _blocks = [];
     private readonly LabelBatch _clipLabels;
+    private readonly GridScrollBar _horizontalBar;
     private readonly LineBatch _lineBatch = new();
     private readonly Marquee _marquee;
 
@@ -98,10 +99,15 @@ public sealed partial class ArrangementView : Panel
     private readonly Panel _playhead;
     private readonly Panel _rulerBackground;
     private readonly EditorState _state;
+    private readonly GridScrollBar _verticalBar;
     private int _clipSlotsUsed;
     private int _tailSlotStart;
     private int _tailSlotsUsed;
     private int _waveBarsDrawn;
+
+    // How far each axis scrolls, as of the last layout - what a bar's fraction maps onto.
+    private float _scrollRangeX;
+    private float _scrollRangeY;
 
     /// <summary>
     ///     The wave clips of the current layout pass, with the rectangle they were just laid
@@ -165,6 +171,16 @@ public sealed partial class ArrangementView : Panel
         // A child, so it renders above the batched clips by layer.
         _marquee = new Marquee(context);
         AddChild(_marquee.Rect);
+
+        // One bar along the bottom, under the lanes and the corner, and one down the right of
+        // the lanes. Each sits in a gutter the lane grid gives up (see DoLayout and ApplyClip),
+        // so nothing on a lane is ever hidden under one.
+        _horizontalBar = new GridScrollBar(context, true)
+            { OnScrolled = fraction => ScrollTo(fraction * _scrollRangeX, _nav.ScrollY) };
+        _verticalBar = new GridScrollBar(context, false)
+            { OnScrolled = fraction => ScrollTo(_nav.ScrollX, fraction * _scrollRangeY) };
+        AddChild(_horizontalBar);
+        AddChild(_verticalBar);
 
         Refresh();
     }
@@ -300,6 +316,10 @@ public sealed partial class ArrangementView : Panel
 
     internal LabelBatch ClipLabels => _clipLabels;
 
+    // Test seams: the two scroll bars.
+    internal GridScrollBar HorizontalBar => _horizontalBar;
+    internal GridScrollBar VerticalBar => _verticalBar;
+
     /// <summary>Past every child, where this view's captions are queued.</summary>
     private int LabelLayer => Index + 2;
 
@@ -406,7 +426,9 @@ public sealed partial class ArrangementView : Panel
     {
         var lanes = ChannelCount;
         var width = Computed.Width;
-        var gridHeight = Math.Max(0, Computed.Height - RulerHeight);
+        // The lane grid's own room, less the scroll bars' gutters on its right and below it.
+        var gridWidth = Math.Max(0, width - GridScrollBar.Thickness);
+        var gridHeight = Math.Max(0, Computed.Height - RulerHeight - GridScrollBar.Thickness);
         var lanesBottom = lanes * LaneHeight;
 
         // Recomputed every layout so the next wheel/pan clamps against the current bound.
@@ -462,6 +484,7 @@ public sealed partial class ArrangementView : Panel
         }
 
         _waveClips.Clear();
+        var contentRight = 0f;
         foreach (var block in _blocks)
         {
             var placement = block.Placement;
@@ -473,6 +496,7 @@ public sealed partial class ArrangementView : Panel
             // every clip crossing the ruler band to the same Y, stacking their labels.
             var laneTop = RulerHeight + placement.Channel * LaneHeight - scrollY;
             var clipWidth = Math.Max(8, (float)(quarters * PixelsPerQuarter));
+            contentRight = Math.Max(contentRight, start + clipWidth + _nav.ScrollX);
 
             // The element carries only the hit box - the lane span, line to line - and the
             // batch slots carry the tile centred in it, and the name (see TrackEditorView's
@@ -520,8 +544,53 @@ public sealed partial class ArrangementView : Panel
         _rulerBackground.Width = width;
         _rulerBackground.Height = RulerHeight;
 
+        LayOutScrollBars(width, gridWidth, gridHeight, lanesBottom, contentRight);
+
         base.DoLayout();
         ApplyClip(_inheritedClip);
+    }
+
+    /// <summary>
+    ///     The two scroll bars. Time has no end on the right - the wheel pans on past the last
+    ///     clip - so its range is that clip's end and half a view more, room to append after
+    ///     it, or wherever the view has already been panned to. The lanes' range is all of them,
+    ///     or past that while a removed track's lane is still scrolled to (see DoLayout). Both
+    ///     ranges hold still while their bar is dragged: a range that followed the scroll would
+    ///     slide the thumb out from under the pointer.
+    /// </summary>
+    private void LayOutScrollBars(float width, float gridWidth, float gridHeight, float lanesBottom,
+        float contentRight)
+    {
+        if (!_horizontalBar.Dragging)
+            _scrollRangeX = Math.Max(contentRight + gridWidth / 2, _nav.ScrollX + gridWidth) - gridWidth;
+        if (!_verticalBar.Dragging)
+            _scrollRangeY = Math.Max(lanesBottom, _nav.ScrollY + gridHeight) - gridHeight;
+
+        _horizontalBar.Set(Fraction(_nav.ScrollX, _scrollRangeX), Fraction(gridWidth, _scrollRangeX + gridWidth));
+        _verticalBar.Set(Fraction(_nav.ScrollY, _scrollRangeY), Fraction(gridHeight, _scrollRangeY + gridHeight));
+
+        _horizontalBar.X = 0;
+        _horizontalBar.Y = Computed.Height - GridScrollBar.Thickness;
+        _horizontalBar.Width = width;
+        _horizontalBar.Height = GridScrollBar.Thickness;
+        _verticalBar.X = gridWidth;
+        _verticalBar.Y = RulerHeight;
+        _verticalBar.Width = GridScrollBar.Thickness;
+        _verticalBar.Height = gridHeight;
+
+        // Nothing to scroll reads as a full bar, not as a thumb parked at the start.
+        static float Fraction(float part, float whole)
+        {
+            return whole > 0 ? part / whole : 1;
+        }
+    }
+
+    private void ScrollTo(float x, float y)
+    {
+        _nav.ScrollX = x;
+        _nav.ScrollY = y;
+        InvalidateLayout();
+        OnScrolled?.Invoke();
     }
 
     /// <summary>
@@ -639,9 +708,11 @@ public sealed partial class ArrangementView : Panel
         // just to the view: sibling order only stacks within one Index layer, and deeper
         // layers (Panel.Index cascades +1 per level) render after shallower ones, so
         // nothing here can be kept off the ruler by paint order alone.
-        var lanes = IntersectClip(new Vector4i(x, y + (int)RulerHeight, right, bottom), clip);
+        // The scroll bars' gutters are cut off the lanes' right and bottom the same way.
+        var gutter = (int)GridScrollBar.Thickness;
+        var lanes = IntersectClip(new Vector4i(x, y + (int)RulerHeight, right - gutter, bottom - gutter), clip);
 
-        foreach (var child in Children) child.ApplyClip(lanes);
+        foreach (var child in Children) child.ApplyClip(child is GridScrollBar ? own : lanes);
         _rulerBackground.ApplyClip(own);
 
         Background?.ClipRect = clip;

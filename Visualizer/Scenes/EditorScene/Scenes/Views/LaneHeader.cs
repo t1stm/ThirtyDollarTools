@@ -96,8 +96,9 @@ public sealed class LaneHeader : Panel
         _inheritedClip = clip;
         var x = (int)Computed.AbsoluteX;
         var y = (int)Computed.AbsoluteY;
+        // Its foot stops where the arrangement's lanes do, at the horizontal scroll bar's gutter.
         RowClip = IntersectClip(new Vector4i(x, y + (int)ArrangementView.RulerHeight,
-            x + (int)Computed.Width, y + (int)Computed.Height), clip);
+            x + (int)Computed.Width, y + (int)(Computed.Height - GridScrollBar.Thickness)), clip);
 
         Background?.ClipRect = clip;
         foreach (var child in Children) child.ApplyClip(RowClip);

@@ -253,8 +253,42 @@ public class ArrangementViewTests
             Assert.Equal(limit - 3, tile.W);
             Assert.Equal(2, view.MiniatureMarks.Count);
             foreach (var (rect, _) in view.MiniatureMarks)
+            {
                 Assert.InRange(rect.Y + rect.W, tile.Y, tile.Y + tile.W);
+                // A dash scales with the lane - 2 px at the default height, 8 at four times
+                // it - and keeps the default's 2 px in a shorter one.
+                Assert.Equal(limit == ArrangementView.MaxLaneHeight ? 8 : 2, rect.W);
+            }
         }
+    }
+
+    [Fact]
+    public void TheScrollBars_ScrollLanesAndTime_AndAPressOnOneNeverPlacesAClip()
+    {
+        var (ctx, state, view) = NewView();
+        var track = state.AddTrack();
+        state.SelectTrack(track); // the Draw tool would place it on any click that reached the lanes
+        var placement = state.PlaceTrack(track, 20, 200);
+        view.Layout();
+
+        // Grab the vertical thumb and drag it past the bottom: the last lane lands on the
+        // grid's foot, clear of the horizontal bar's gutter.
+        var vertical = view.VerticalBar.Computed;
+        Press(ctx, view, vertical.AbsoluteX + 5, vertical.AbsoluteY + 5);
+        Drag(ctx, view, vertical.AbsoluteX + 5, vertical.AbsoluteY + 2000);
+        Release(ctx, view, vertical.AbsoluteX + 5, vertical.AbsoluteY + 2000);
+        view.Layout();
+        var lanesBottom = ArrangementView.RulerHeight + view.Channels * view.LaneHeight - view.ScrollY;
+        Assert.Equal(view.Computed.Height - GridScrollBar.Thickness, lanesBottom, 3);
+
+        // A press at the horizontal bar's far end brings the last clip into view.
+        var horizontal = view.HorizontalBar.Computed;
+        Click(ctx, view, horizontal.AbsoluteX + horizontal.Width - 3, horizontal.AbsoluteY + 5);
+        view.Layout();
+        var tile = view.TileOf(view.Blocks[0]);
+        Assert.InRange(tile.X, 0, view.Computed.Width - GridScrollBar.Thickness - tile.Z);
+
+        Assert.Same(placement, Assert.Single(state.Project.Placements));
     }
 
     [Fact]
@@ -281,7 +315,7 @@ public class ArrangementViewTests
     [Fact]
     public void PlainWheel_ScrollsLanesVertically_NeverTime()
     {
-        var (ctx, state, view) = NewView(); // 800x400: gridHeight 382, ~8 lanes fit
+        var (ctx, state, view) = NewView(); // 800x400: gridHeight 372 (less the scroll bar's gutter), ~8 lanes fit
         var track = state.AddTrack();
         state.PlaceTrack(track, 10, 0); // forces 12 lanes (10 + 2 spare) - taller than the grid
         view.Layout();
@@ -298,15 +332,15 @@ public class ArrangementViewTests
     [Fact]
     public void VerticalScroll_ClampsToTheContentRange()
     {
-        var (ctx, state, view) = NewView(); // 800x400: gridHeight 382
+        var (ctx, state, view) = NewView(); // 800x400: gridHeight 372, less the scroll bar's gutter
         var track = state.AddTrack();
-        state.PlaceTrack(track, 10, 0); // 12 lanes: max scroll = 12*44 - 382 = 146
+        state.PlaceTrack(track, 10, 0); // 12 lanes: max scroll = 12*44 - 372 = 156
         view.Layout();
 
         for (var i = 0; i < 8; i++)
             ctx.UpdatePointer(view, 400, 100, false, false, false, new Vector2(0, -1));
 
-        Assert.Equal(146f, view.ScrollY, 3);
+        Assert.Equal(156f, view.ScrollY, 3);
     }
 
     [Fact]
@@ -315,19 +349,19 @@ public class ArrangementViewTests
         // Layout must not re-clamp ScrollY to a shrunk MaxScrollY: the view moving under a
         // still-held pointer would slide the next lane under the cursor, and right-press is
         // level-triggered, so that one gets deleted too.
-        var (ctx, state, view) = NewView(); // 800x400: gridHeight 382
+        var (ctx, state, view) = NewView(); // 800x400: gridHeight 372, less the scroll bar's gutter
         var track = state.AddTrack();
-        var deep = state.PlaceTrack(track, 10, 0); // 12 lanes: max scroll = 12*44 - 382 = 146
+        var deep = state.PlaceTrack(track, 10, 0); // 12 lanes: max scroll = 12*44 - 372 = 156
         view.Layout();
 
         for (var i = 0; i < 8; i++)
             ctx.UpdatePointer(view, 400, 100, false, false, false, new Vector2(0, -1));
-        Assert.Equal(146f, view.ScrollY, 3);
+        Assert.Equal(156f, view.ScrollY, 3);
 
         state.RemovePlacement(deep); // channel count shrinks back down to MinChannels (8)
         view.Layout();
 
-        Assert.Equal(146f, view.ScrollY, 3); // stayed put - not auto-scrolled back up
+        Assert.Equal(156f, view.ScrollY, 3); // stayed put - not auto-scrolled back up
     }
 
     [Fact]
@@ -647,7 +681,7 @@ public class ArrangementViewTests
         var clip = view.ClipLabels.ClipRect;
         Assert.NotNull(clip);
         Assert.Equal((int)ArrangementView.RulerHeight, clip.Value.Y); // ruler band excluded
-        Assert.Equal(400, clip.Value.W); // and never past the view's own bottom
+        Assert.Equal(390, clip.Value.W); // and never into the horizontal scroll bar's gutter
     }
 
     [Fact]

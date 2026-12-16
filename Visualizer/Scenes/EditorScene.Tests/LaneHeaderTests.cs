@@ -46,7 +46,7 @@ public class LaneHeaderTests
         // learn the arrangement scrolled (it isn't reachable from any project/channel
         // event), so without this, its M/S toggles would freeze in place while the
         // lanes scrolled underneath them.
-        const int channel = 15; // 17 lanes (15 + 2 spare): 748px, taller than the 382px grid
+        const int channel = 15; // 17 lanes (15 + 2 spare): 748px, taller than the 372px grid
         var (state, arrangement, header) = NewHeader(400);
         arrangement.OnScrolled = header.InvalidateLayout;
         var track = state.AddTrack();
@@ -112,7 +112,7 @@ public class LaneHeaderTests
         Assert.NotNull(header.RowClip);
         var clip = header.RowClip.Value;
         Assert.Equal((int)ArrangementView.RulerHeight, clip.Y); // starts below the ruler band
-        Assert.Equal(400, clip.W); // never past the gutter's own bottom
+        Assert.Equal(390, clip.W); // stops where the arrangement's lanes do, above its scroll bar
 
         // The clip has to be doing the work: the bottom-most shown row really does overflow.
         var straddling = header.Rows.Last(row => row.Mute.Visible).Mute;

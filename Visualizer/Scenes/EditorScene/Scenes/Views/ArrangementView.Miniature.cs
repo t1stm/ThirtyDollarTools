@@ -16,7 +16,9 @@ public partial class ArrangementView
     // The boards' numbers, in px from the clip's top: the dashes fit the track's value range
     // into rows 22 to 34, the beats are 6 px tall from row 23. Those are at the default lane
     // height; a scaled lane moves where both end, keeping the boards' margin to the clip's
-    // bottom (DashFoot, BeatFoot) and never going below 2 px a beat. A clip spends at most the
+    // bottom (DashFoot, BeatFoot) and never going below 2 px a beat. A dash scales with the lane
+    // the same way, from the boards' 2 px (DashHeight) at the default height, which is also its
+    // floor in a shorter one. A clip spends at most the
     // budget on them, like the wave bars, and pixel columns that already hold a mark are
     // skipped, so a dense track costs what its width can show.
     private const float DashTop = 22f;
@@ -106,7 +108,9 @@ public partial class ArrangementView
         var span = Math.Max(1, miniature.Highest - miniature.Lowest);
         var tint = Vector4.Lerp(color, Vector4.One, selected ? SelectedDashLift : DashLift);
         var right = Math.Min(tile.X + tile.Z - 2, width);
-        var range = (int)Math.Max(0, tile.W - DashTop - DashHeight - DashFoot);
+        // Whole pixels, so the rows stay crisp.
+        var dashHeight = Math.Max(DashHeight, MathF.Floor(DashHeight * LaneHeight / DefaultLaneHeight));
+        var range = (int)Math.Max(0, tile.W - DashTop - dashHeight - DashFoot);
         Array.Fill(_dashColumns, int.MinValue, 0, range + 1);
 
         var drawn = 0;
@@ -123,7 +127,7 @@ public partial class ArrangementView
             if (_dashColumns[row] == column) continue;
             _dashColumns[row] = column;
 
-            var rect = new Vector4(x, tile.Y + DashTop + row, dashWidth, DashHeight);
+            var rect = new Vector4(x, tile.Y + DashTop + row, dashWidth, dashHeight);
             Mark(start, ref used, rect, absX, absY, tint with { W = Presence(dash.Volume) }, Vector4.Zero);
             if (++drawn >= MiniatureBudget) break;
         }

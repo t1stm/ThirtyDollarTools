@@ -76,8 +76,9 @@ public class DrawCallTests(ITestOutputHelper output)
         var calls = Report(ctx);
 
         // Lines and every clip fill in one batch; the bar numbers and the 200 track names
-        // in one batch each. Nothing scales with the clip count.
-        Assert.True(calls.Count <= 8, $"{calls.Count} draw calls for 200 clips");
+        // in one batch each, and a track and a thumb per scroll bar. Nothing scales with the
+        // clip count.
+        Assert.True(calls.Count <= 9, $"{calls.Count} draw calls for 200 clips");
         Assert.Single(calls.OfType<LineBatch>());
         Assert.Equal(2, calls.OfType<LabelBatch>().Count());
         Assert.Empty(calls.OfType<TextBuffer>());

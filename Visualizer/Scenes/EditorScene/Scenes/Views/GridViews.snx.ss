@@ -112,6 +112,17 @@ class grid-marquee {
     background = $theme.marquee_fill;
 }
 
+// The arrangement's scroll bars (GridScrollBar): a track in the ruler's shade along the lanes'
+// bottom and right, holding a thumb in the same blue as every other scroll bar in the editor.
+class grid-scroll-track {
+    background = $theme.panel;
+}
+
+class grid-scroll-thumb {
+    background = $theme.header;
+    border-radius = 3;
+}
+
 // ---------------------------------------------------------------- clips
 
 // A clip on an arrangement lane has no rule of its own any more: its strip, body, ring and
