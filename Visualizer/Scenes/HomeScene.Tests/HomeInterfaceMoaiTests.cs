@@ -15,7 +15,7 @@ public class HomeInterfaceMoaiTests
 
     private HomeInterface Build()
     {
-        return new HomeInterface(_context, () => { }, () => { }, () => { }, () => { });
+        return new HomeInterface(_context, () => { }, () => { }, () => { });
     }
 
     /// <summary>Runs the moai's fetch to completion and hands the pixels to the element.</summary>
@@ -48,13 +48,16 @@ public class HomeInterfaceMoaiTests
         var home = Build();
         home.PlayIntro();
 
-        // Past SweepSeconds, so the pass under test is one the arrival has already ended.
+        // Past SweepSeconds, so the pass under test is one the arrival has already ended, then
+        // far enough into the idle one for its first sound to be off the ground.
         Thread.Sleep(2100);
+        home.Update(_context);
+        Thread.Sleep(120);
         home.Update(_context);
 
         Assert.False(home.Playhead.Visible, "the playhead is still crossing after the arrival");
-        Assert.Contains(home.Steps, step => step.Classes.Contains("lit-idle"));
-        Assert.DoesNotContain(home.Steps, step => step.Classes.Contains("lit"));
+        Assert.True(home.Sounds[0].TranslateY < 0, "the idle loop no longer plays the sounds");
+        Assert.DoesNotContain(home.Notes, note => note.Classes.Contains("lit"));
     }
 
     /// <summary>

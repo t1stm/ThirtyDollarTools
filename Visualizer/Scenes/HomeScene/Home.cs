@@ -23,6 +23,7 @@ public class Home : Scene, IFadeInScene
 
     private readonly DollarStoreCamera _camera;
     private readonly Func<bool> _checkingForUpdates;
+    private readonly string _soundImages;
     private readonly string _version;
 
     private UIContext _context;
@@ -41,8 +42,10 @@ public class Home : Scene, IFadeInScene
     ///     during the boot, before the setting has been answered or the settings screen can
     ///     change it, so a copy taken here would be stale.
     /// </param>
-    public Home(GameRuntime runtime, string version, Func<bool> checkingForUpdates) : base(runtime)
+    /// <param name="soundImages">The folder the sounds' icons are in once the loading screen is done.</param>
+    public Home(GameRuntime runtime, string version, Func<bool> checkingForUpdates, string soundImages) : base(runtime)
     {
+        _soundImages = soundImages;
         _checkingForUpdates = checkingForUpdates;
         _version = version;
         var clientSize = runtime.ClientSize;
@@ -68,7 +71,6 @@ public class Home : Scene, IFadeInScene
     {
         var ui = new HomeInterface(context,
             () => { Runtime.SceneManager.TransitionTo("visualizer"); },
-            () => { Runtime.SceneManager.TransitionTo("drum-master"); },
             () => { Runtime.SceneManager.TransitionTo("editor"); },
             () => { Runtime.SceneManager.TransitionTo("settings"); });
 
@@ -88,6 +90,7 @@ public class Home : Scene, IFadeInScene
         // Update() writes the note only on the edge, so a rebuilt tree has to be flagged as
         // not yet carrying it.
         ui.Alpha = _homeInterface.Alpha;
+        ui.ShowSounds(_soundImages);
         _updateNoteShown = false;
         _updateDialog = null;
 
@@ -121,6 +124,7 @@ public class Home : Scene, IFadeInScene
 
     public override void TransitionedTo()
     {
+        _homeInterface.ShowSounds(_soundImages);
         _homeInterface.PlayIntro();
         Runtime.OnWindowActionUnavailable = (title, message) =>
             MessageDialog.Show(_context, _homeInterface.RootPanel, title, message);
@@ -133,11 +137,13 @@ public class Home : Scene, IFadeInScene
 
         // The check starts on the loading screen but can land after this scene is built, so
         // the note is written when it does. Nothing is written while it is still running, or
-        // when it found nothing newer.
+        // when it found nothing newer. Nor during the entrance fade, which sets the label's colour:
+        // a colour set from code beats a class, so the note would never turn amber.
         if (!_updateNoteShown)
             _homeInterface.UpdateLabel.Visible = !_checkingForUpdates();
 
-        if (!_updateNoteShown && (UpdateChecker.Available is not null || UpdateChecker.Failed))
+        if (!_updateNoteShown && _homeInterface.Alpha >= 1f &&
+            (UpdateChecker.Available is not null || UpdateChecker.Failed))
         {
             _updateNoteShown = true;
             var available = UpdateChecker.Available;
@@ -179,11 +185,20 @@ public class Home : Scene, IFadeInScene
         Logger.Debug("[Home] Update dialog opened in {Elapsed} ms", stopwatch.ElapsedMilliseconds);
     }
 
-    /// <summary>The order of the editor's dialogs: Esc, then the dialog's own keys, then Enter.</summary>
+    /// <summary>
+    ///     With the update dialog open, the order of the editor's dialogs: Esc, then the dialog's own
+    ///     keys, then Enter. Otherwise the keys on the screen's own chips, once it is fully up.
+    /// </summary>
     public override void KeyDown(KeyboardKeyEventArgs e)
     {
         if (_context.DispatchKeyDown(e)) return;
-        if (_updateDialog is not { IsOpen: true, Modal: var modal }) return;
+        if (_updateDialog is not { IsOpen: true, Modal: var modal })
+        {
+            if (_homeInterface.Alpha >= 1f && e is { IsRepeat: false, Modifiers: 0 } &&
+                !_homeInterface.RootPanel.Children.Any(child => child is ModalLayer))
+                _homeInterface.HandleKey(e.Key);
+            return;
+        }
 
         if (e.Key == Keys.Escape)
         {

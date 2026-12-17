@@ -67,9 +67,10 @@ public static class VisualizerStartup
     [
         // Home first - the loading screen's exit fades into it, so it has to exist before the
         // rest are worth building.
-        new("Preparing the home screen", (runtime, _) =>
+        new("Preparing the home screen", (runtime, workflow) =>
             runtime.SceneManager.LoadScene<Home>("home",
-                _ => new Home(runtime, version?.Display ?? VersionInfo.DeveloperBuild, () => settings.CheckForUpdates))),
+                _ => new Home(runtime, version?.Display ?? VersionInfo.DeveloperBuild, () => settings.CheckForUpdates,
+                    workflow.SampleHolder.ImagesLocation))),
 
         new("Preparing the visualizer", (runtime, workflow) =>
             runtime.SceneManager.LoadScene<Visualizer>("visualizer",

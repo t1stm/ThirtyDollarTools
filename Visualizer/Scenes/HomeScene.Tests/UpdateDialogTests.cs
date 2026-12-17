@@ -25,7 +25,7 @@ public class UpdateDialogTests
 
     private (UpdateDialog Dialog, HomeInterface Home) Mounted(params GitHubRelease[] releases)
     {
-        var home = new HomeInterface(_context, () => { }, () => { }, () => { }, () => { });
+        var home = new HomeInterface(_context, () => { }, () => { }, () => { });
         var dialog = new UpdateDialog(_context, releases, Build, "https://example.invalid/download");
         home.RootPanel.AddChild(dialog.Modal);
         home.RootPanel.Layout();

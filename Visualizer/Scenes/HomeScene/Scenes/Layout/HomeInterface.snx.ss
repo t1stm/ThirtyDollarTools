@@ -1,30 +1,53 @@
-// The home screen's palette. Deliberately not the loader's - the two used to share the
-// drifting gradients and looked like the same screen. The three accents are the first
-// three entries of the editor's sound palette (Scenes/Styles/Theme.snx.ss), so a colour
-// means the same thing here as it does over a note: identity, not decoration. The lit
-// step colour is the editor's playhead colour, for the same reason.
+// The home screen: one lane of the editor's arrangement, with a clip for each tool. Colours come
+// from the editor's palette, so going from here into the Editor changes the content, not the look.
 
+import "Scenes/Styles/Theme.snx.ss" as theme;
+import "Scenes/Styles/Controls.snx.ss";
 // Whatever mounts on the root takes the root's sheet (Panel.AddChild), so the update dialog's rules
 // have to be in it, hover states and all.
 import "Scenes/Layout/UpdateDialog.snx.ss";
 
+// ---------------------------------------------------------------- palette
+//
+// A clip's shades, by the arrangement's own rule (ArrangementView.DrawClip): the strip is the
+// track's colour, the body the same colour sunk halfway into the grid, with a lip along its bottom
+// 30% darker. The `lifted` ones are a selected clip's, 16% toward white, worn while hovered.
+
+var blue = "#4c6bcc";
+var blue_body = "#2e3e73";
+var blue_lip = "#202b51";
+var blue_lifted = "#6983d4";
+var blue_lifted_body = "#3d4a77";
+var blue_lifted_lip = "#2b3453";
+
+var green = "#3d9975";
+var green_body = "#275648";
+var green_lip = "#1b3c32";
+var green_lifted = "#5ca98b";
+var green_lifted_body = "#365e52";
+var green_lifted_lip = "#264239";
+
+// A note in the green clip: the colour 45% toward white, and its lip.
+var green_note = "#94c7b3";
+var green_note_lip = "#688b7d";
+
 // ---------------------------------------------------------------- chrome
 
+// The editor's column fill, so the lane reads as its canvas let into it.
 id stage {
     width = 100%;
     height = 100%;
-    background = "#0e0f16";
+    background = $theme.panel;
 }
 
-// Holds the masthead and the band as one vertically centred group. Its padding is the
-// page margin every line on this screen is measured from.
+// Holds the masthead and the lane as one vertically centred group. No padding: the lane runs to
+// both edges of the window, and everything else keeps the 64 page margin itself.
 id page {
     width = 100%;
     height = 100%;
-    padding = 64;
     direction = "vertical";
     vertical-align = "center";
-    spacing = 44;
+    spacing = 32;
 }
 
 // ---------------------------------------------------------------- masthead
@@ -32,9 +55,10 @@ id page {
 id masthead {
     width = 100%;
     height = auto;
+    padding-left = 64;
     direction = "horizontal";
     vertical-align = "center";
-    spacing = 26;
+    spacing = 22;
 }
 
 // A fixed box the head bounces inside rather than a flex child: a flex parent rewrites
@@ -50,122 +74,240 @@ id moai-slot {
 // ever goes up, so all the slack in the slot belongs above.
 id moai {
     x = 0;
-    y = 8;
+    y = 12;
     width = 88;
     height = 88;
 }
 
-id masthead-text {
-    width = auto;
+id wordmark {
+    font-size = 52;
+    font-color = $theme.text;
+}
+
+// ---------------------------------------------------------------- the lane
+
+id lane {
+    width = 100%;
     height = auto;
     direction = "vertical";
-    spacing = 10;
+    background = $theme.grid_background;
 }
 
-// Tracked by hand: the sheet has no letter-spacing, and the spaces are what separate the
-// platform ("Thirty Dollar", shared with the Converter and the website) from this tool.
-id eyebrow {
-    font-size = 13;
-    font-color = "#565f89";
+id lane-inset {
+    width = 100%;
+    height = auto;
+    padding-left = 64;
+    padding-right = 64;
 }
 
-id wordmark {
-    font-size = 60;
-    font-color = "#e4e8f5";
-}
-
-// ---------------------------------------------------------------- the band
-//
-// A plain panel, not a flex: the cells are placed by percentage so the playhead can be a
+// A plain panel, not a flex: the clips are placed by percentage so the playhead can be a
 // sibling that moves across them without the flex reserving space for it.
-
 id band {
     width = 100%;
-    height = 200;
-    border-radius = 8;
-    background = "#171925";
+    height = 324;
 }
 
-// Rounded like the band, so the end cells' hover fill keeps to its corners.
-class cell {
+// Two layers down: the lines are nested a level deeper than the clips and would paint over their rings.
+id beat-lines {
+    width = 100%;
     height = 100%;
-    width = 33.34%;
-    border-radius = 8;
-    background = "#171925";
+    z-index = -2;
+}
+
+// Seen above and below the clips, as they are between clips in the arrangement.
+class beat-line {
+    width = 1;
+    height = 100%;
+    background = $theme.surface;
+}
+
+// ---------------------------------------------------------------- the clips
+//
+// The cell is the hit box, half the band, and its border is the 2 px margin the clip keeps inside
+// it - which is where the arrangement draws a selected clip's ring, and where this one shows on
+// hover.
+
+class cell {
+    y = 28;
+    width = 50%;
+    height = 268;
+    border-width = 2;
+    border-radius = 10;
+    border-color = "#00000000";
     cursor = "pointer";
 
     state[hovered] = {
-        background = "#20233a";
+        border-color = $theme.selection_ring;
+    }
+
+    state[pressed] = {
+        border-color = $theme.selection_ring;
     }
 }
 
 id cell-visualizer { x = 0%; }
-id cell-drum-master { x = 33.33%; }
-id cell-editor { x = 66.67%; }
+id cell-editor { x = 50%; }
 
-class divider {
-    width = 1;
-    height = 100%;
-    background = "#2b2e45";
+// The light along the strip's top, which HomeInterface stretches over it: the sheet can't write
+// where a glow sits, and a gradient only runs sideways.
+class clip {
+    width = 100%;
+    height = 264;
+    border-radius = 8;
+    glow-color = "#ffffff24";
 }
 
-id divider-left { x = 33.33%; }
-id divider-right { x = 66.67%; }
+class clip-blue {
+    fill = $blue;
 
-// ---------------------------------------------------------------- cell contents
-//
-// Positioned by hand against the cell's top-left, so the three text baselines line up
-// across all three cells regardless of how long a description runs.
+    state[group-hovered] = {
+        fill = $blue_lifted;
+    }
+}
 
-class steps {
-    x = 32;
-    y = 32;
-    width = auto;
-    height = 10;
+class clip-green {
+    fill = $green;
+
+    state[group-hovered] = {
+        fill = $green_lifted;
+    }
+}
+
+// The 1 px highlight along the top edge, clear of the rounded corners.
+class clip-light {
+    x = 1%;
+    width = 98%;
+    height = 1;
+    background = "#ffffff4d";
+}
+
+class clip-strip {
+    width = 100%;
+    height = 44;
+    padding-left = 16;
     direction = "horizontal";
-    spacing = 6;
+    vertical-align = "center";
+    spacing = 10;
 }
 
-class step {
-    width = 10;
+class clip-name {
+    font-size = 20;
+    font-color = $theme.text_dark;
+}
+
+// The 3 px lip is a border, so it follows the rounded corners.
+class clip-body {
+    y = 44;
+    width = 100%;
+    height = 220;
+    border-radius = 8;
+    border-bottom = 3;
+}
+
+class clip-body-blue {
+    fill = $blue_body;
+    border-color = $blue_lip;
+
+    state[group-hovered] = {
+        fill = $blue_lifted_body;
+        border-color = $blue_lifted_lip;
+    }
+}
+
+class clip-body-green {
+    fill = $green_body;
+    border-color = $green_lip;
+
+    state[group-hovered] = {
+        fill = $green_lifted_body;
+        border-color = $green_lifted_lip;
+    }
+}
+
+// Squares off the body's top corners, where it meets the strip.
+class clip-body-top {
+    width = 100%;
     height = 10;
-    border-radius = 2;
 }
 
-class step-blue { background = "#4c6bcc66"; }
-class step-orange { background = "#c7784066"; }
-class step-green { background = "#3d997566"; }
-
-// Set on a step while the head is over it or just past it. Appended by SetClass, so it
-// wins over the resting colour above. Two of them because the band is read twice at
-// different volumes: `lit` is the arrival, `lit-idle` is the loop that never stops after
-// it, dim enough to be movement in the corner of the eye rather than something to watch.
-class lit { background = "#c0caf5"; }
-class lit-idle { background = "#c0caf5cc"; }
-
-class cell-title {
-    x = 32;
-    y = 104;
-    font-size = 26;
-    font-color = "#d6dadc";
+class clip-steps {
+    y = 28;
+    width = 100%;
+    height = 116;
 }
 
-class cell-desc {
-    x = 32;
-    y = 146;
-    font-size = 14;
-    font-color = "#8b93b8";
+class clip-desc {
+    x = 18;
+    y = 178;
+    font-size = 15;
+    font-color = $theme.text;
+}
+
+// ---------------------------------------------------------------- the eight steps
+
+// HomeInterface.Resize sizes these: as large as the step is wide, up to the size the Visualizer
+// draws at by default.
+class sound {
+    y = 50%;
+    anchor-x = "center";
+    anchor-y = "center";
+}
+
+// A sound the site no longer has, or that never downloaded, is a plain tile.
+class sound-icon {
+    width = 100%;
+    height = 100%;
+    texture-fit = "fit";
+
+    state[errored] = {
+        background = $theme.accent_hover;
+    }
+}
+
+// Where the Visualizer writes a sound's value: across its bottom edge.
+class sound-value {
+    x = 50%;
+    y = 107%;
+    anchor-x = "center";
+    anchor-y = "center";
+    font-size = 17;
+    font-color = "#ffffff";
+}
+
+class note {
+    width = 11.7%;
+    height = 16;
+    border-radius = 4;
+    border-bottom = 2;
+    border-color = $green_note_lip;
+    fill = $green_note;
+}
+
+// Set on a note while the playhead is over it or just past it. Appended by SetClass, so it wins
+// over the resting colour above. Two of them because the lane is read twice at different volumes:
+// `lit` is the arrival, `lit-idle` is the loop that never stops after it.
+class lit {
+    fill = $theme.selection_ring;
+    border-color = $theme.text_dim;
+}
+
+class lit-idle {
+    fill = $theme.playhead;
+    border-color = $theme.text_subtle;
 }
 
 // ---------------------------------------------------------------- playhead
 //
 // Hidden until HomeInterface sweeps it across the band once, on entry. The outer panel is
-// the glow and carries the x the sweep sets; the line is its child so it paints on top.
+// the glow and carries the x the sweep sets; the line is its child so it paints on top. The
+// z-index lifts both over what the clips hold, which is nested deeper.
 
 id playhead {
     width = 48;
     height = 100%;
     visible = false;
+    z-index = 10;
+    pointer-events = "none";
     background = !gradient {
         type = "linear";
         direction = 90deg;
@@ -181,7 +323,7 @@ id playhead-line {
     x = 23;
     width = 2;
     height = 100%;
-    background = "#c0caf5";
+    background = $theme.playhead;
 }
 
 // ---------------------------------------------------------------- footer
@@ -200,17 +342,17 @@ id footer {
 
 id version-label {
     font-size = 13;
-    font-color = "#565f89";
+    font-color = $theme.text_subtle;
 }
 
 // A class rather than an id, or it would outrank note-attention below: ids apply last.
 class update-note {
     font-size = 13;
-    font-color = "#565f89";
+    font-color = $theme.text_subtle;
 }
 
 // The update note only when there's something to act on.
-class note-attention { font-color = "#e0af68"; }
+class note-attention { font-color = $theme.accent_yellow; }
 
 // ---------------------------------------------------------------- settings
 
@@ -222,23 +364,7 @@ id topbar {
     horizontal-align = "end";
 }
 
-id settings-button {
-    background = "#1c1f2e";
-    border-radius = 8;
-    width = 104;
-    height = 36;
-    font-size = 14;
-
-    state[hovered] = {
-        background = "#262a3d";
-    }
-
-    state[pressed] = {
-        background = "#171925";
-    }
-}
-
 component label {
     font-size = 14;
-    font-color = "#d6dadc";
+    font-color = $theme.text;
 }

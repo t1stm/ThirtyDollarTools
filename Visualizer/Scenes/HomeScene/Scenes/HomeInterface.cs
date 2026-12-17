@@ -3,10 +3,12 @@ using JetBrains.Annotations;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.GraphicsLibraryFramework;
 using Sundex.Components.Abstractions;
+using Sundex.Components.Abstractions.Values;
 using Sundex.Components.Labels;
 using Sundex.Components.Panels;
 using Sundex.Markup;
 using Shared.Animations;
+using Sundex.Engine.AssetManagement.Types.Asset;
 using Sundex.Engine.Input;
 using Image = Sundex.Components.Panels.Image;
 
@@ -14,8 +16,29 @@ namespace HomeScene.Scenes;
 
 public class HomeInterface
 {
-    /// <summary>Steps drawn under each tool's name - one bar's worth.</summary>
+    /// <summary>
+    ///     The eight steps both clips hold: the sounds the Visualizer's shows, whose values are the
+    ///     pitches of the notes in the Editor's.
+    /// </summary>
+    private static readonly (string Sound, int Value)[] Bar =
+    [
+        ("kick", 0), ("stylophone", 5), ("clap", 3), ("zunpet", 7),
+        ("hoenn", 10), ("noteblock_bit", 3), ("mariopaint_car", 5), ("gd_coin", 12)
+    ];
+
+    /// <summary>Steps in each tool's clip.</summary>
     public const int StepsPerCell = 8;
+
+    /// <summary>A sound's size: the Visualizer's default, or what a narrow window leaves with this gap.</summary>
+    private const float MaxSoundSize = 64f;
+
+    private const float SoundGap = 14f;
+
+    /// <summary>
+    ///     Where a clip's light sits: so wide around the middle of its top edge that it is level, and
+    ///     gone 24 px down. The box's shader ends a glow at 0.62 of its radius.
+    /// </summary>
+    private static readonly Vector4 StripLight = new(0.5f, 0, 1000, 24 / 264f / 0.62f);
 
     /// <summary>
     ///     How long the playhead takes to cross the band once, on entry. This is the last
@@ -31,7 +54,7 @@ public class HomeInterface
     private const float IdleSweepSeconds = 16.0f;
 
     /// <summary>
-    ///     How far past a step the playhead travels before that step goes dark again,
+    ///     How far past a note the playhead travels before that note goes dark again,
     ///     in steps. Wide enough that the row reads as a trail rather than a single blink.
     /// </summary>
     private const float LitTrailSteps = 2.5f;
@@ -65,12 +88,15 @@ public class HomeInterface
     /// </summary>
     private readonly BounceAnimation _bounce = new();
 
+    /// <summary>A hop of the same kind for each sound, as the Visualizer gives one it plays.</summary>
+    private readonly BounceAnimation[] _soundBounces = [.. Bar.Select(_ => new BounceAnimation())];
+
     /// <summary>
-    ///     Each cell's resting step colour, scaled so its brightest channel is 1. Read off the
-    ///     built steps, since the stylesheet owns a tool's colour; the scaling keeps the tint
-    ///     from darkening the head instead of colouring it.
+    ///     Each clip's colour, scaled so its brightest channel is 1. Read off the clips,
+    ///     since the stylesheet owns a tool's colour; the scaling keeps the tint from darkening
+    ///     the head instead of colouring it.
     /// </summary>
-    private readonly List<Vector3> _cellTints = [];
+    private readonly Vector3[] _cellTints;
 
     /// <summary>True once the arrival sweep has landed and the quiet loop has taken over.</summary>
     private bool _idle;
@@ -78,46 +104,62 @@ public class HomeInterface
     /// <summary>The cell the head has already reacted to, so it reacts once per entry.</summary>
     private int _lastCell = -1;
 
+    /// <summary>The last step the playhead entered, so each sound hops once per crossing.</summary>
+    private int _lastStep = -1;
+
     /// <summary>The colour the current hit is draining from.</summary>
     private Vector3 _hitTint = Vector3.One;
 
     /// <summary>The moai's styled y, which the nod is measured from.</summary>
     private readonly float _moaiRestY;
 
-    public HomeInterface(UIContext context, Action visualizer, Action drumMaster, Action editor, Action settings)
+    public HomeInterface(UIContext context, Action visualizer, Action editor, Action settings)
     {
         UI = context;
         OnVisualizer = visualizer;
         OnEditor = editor;
-        OnDrumMaster = drumMaster;
         OnSettings = settings;
 
         new Markup.HomeInterface(new SundexContext<HomeInterface>(context, this)).Create();
+        KeyChip.Add(SettingsButton, "S");
+        VisualizerClip.Glow = EditorClip.Glow = StripLight;
 
-        // Eight steps to a cell: one bar. Built here rather than in the markup because the sweep
-        // wants them as one ordered list across all three cells, and twenty-four identical tags
-        // would say nothing the loop doesn't.
-        foreach (var (row, hue) in new[]
-                 {
-                     (VisualizerSteps, "step-blue"),
-                     (DrumMasterSteps, "step-orange"),
-                     (EditorSteps, "step-green")
-                 })
-        {
-            for (var index = 0; index < StepsPerCell; index++)
+        for (var line = 0; line <= 2 * StepsPerCell; line++)
+            BeatLines.AddChild(new Panel(context)
             {
-                var step = new Panel(context) { Classes = ["step", hue] };
-                row.AddChild(step);
-                Steps.Add(step);
-            }
+                Classes = ["beat-line"], X = LiteralOrComputable.Percent(line * 50f / StepsPerCell)
+            });
+
+        var highest = Bar.Max(step => step.Value);
+        for (var index = 0; index < StepsPerCell; index++)
+        {
+            var (_, value) = Bar[index];
+            var sound = new Panel(context)
+            {
+                Classes = ["sound"], X = LiteralOrComputable.Percent((index + 0.5f) * 100 / StepsPerCell)
+            };
+            sound.AddChild(new Image(context) { Classes = ["sound-icon"] });
+            if (value != 0) sound.AddChild(new Label(context, $"+{value}") { Classes = ["sound-value"] });
+            SoundRow.AddChild(sound);
+            Sounds.Add(sound);
+
+            // Higher pitches higher, from the top of the row to its bottom less the note's height.
+            var note = new Panel(context)
+            {
+                Classes = ["note"],
+                X = LiteralOrComputable.Percent((index + 0.03f) * 100 / StepsPerCell),
+                Y = LiteralOrComputable.Percent((highest - value) * 86f / highest)
+            };
+            NoteRow.AddChild(note);
+            Notes.Add(note);
         }
 
         RootPanel.DrawTo(context);
 
         _moaiRestY = Moai.Y.Value;
         _bounce.FinalY = Moai.Height.Value / BounceHeightDivisor;
-        for (var cell = 0; cell < Steps.Count / StepsPerCell; cell++)
-            _cellTints.Add(Brighten(Steps[cell * StepsPerCell].Background?.Color.Xyz ?? Vector3.One));
+        _cellTints = [Brighten(VisualizerClip.Fill.Xyz), Brighten(EditorClip.Fill.Xyz)];
+        Resize();
     }
 
     /// <summary>Scales a colour so its brightest channel is 1, leaving its hue alone.</summary>
@@ -132,7 +174,6 @@ public class HomeInterface
 
     [UsedImplicitly] public Action OnVisualizer { get; }
     [UsedImplicitly] public Action OnEditor { get; }
-    [UsedImplicitly] public Action OnDrumMaster { get; }
     [UsedImplicitly] public Action OnSettings { get; }
 
     public Panel RootPanel { get; set; } = null!;
@@ -141,12 +182,18 @@ public class HomeInterface
     public Panel Playhead { get; set; } = null!;
     public Label VersionLabel { get; set; } = null!;
     public Link UpdateLabel { get; set; } = null!;
-    public FlexPanel VisualizerSteps { get; set; } = null!;
-    public FlexPanel DrumMasterSteps { get; set; } = null!;
-    public FlexPanel EditorSteps { get; set; } = null!;
+    public Button SettingsButton { get; set; } = null!;
+    public Panel BeatLines { get; set; } = null!;
+    public Panel VisualizerClip { get; set; } = null!;
+    public Panel EditorClip { get; set; } = null!;
+    public Panel SoundRow { get; set; } = null!;
+    public Panel NoteRow { get; set; } = null!;
 
-    /// <summary>Every cell's steps, left to right, as one row - the sweep reads them in order.</summary>
-    public List<Panel> Steps { get; } = [];
+    /// <summary>The Visualizer clip's steps, left to right: an icon and its value.</summary>
+    public List<Panel> Sounds { get; } = [];
+
+    /// <summary>The Editor clip's steps, left to right. The sweep reads them after the sounds.</summary>
+    public List<Panel> Notes { get; } = [];
 
     /// <summary>
     ///     Scene-wide opacity. The loading screen drives this from 0 to 1 as it fades itself
@@ -165,6 +212,39 @@ public class HomeInterface
     {
         RootPanel.InvalidateCoordinates();
         RootPanel.Layout();
+
+        var size = Math.Min(MaxSoundSize, MathF.Floor(SoundRow.Computed.Width / StepsPerCell - SoundGap));
+        foreach (var sound in Sounds) sound.Width = sound.Height = size;
+        RootPanel.Layout();
+    }
+
+    /// <summary>
+    ///     Puts the sounds' icons in, from the folder the loading screen downloads them to. Not done
+    ///     while building: this screen is built before the download. Calling it again loads nothing.
+    /// </summary>
+    public void ShowSounds(string imagesFolder)
+    {
+        for (var index = 0; index < Sounds.Count; index++)
+        {
+            var icon = (Image)Sounds[index].Children[0];
+            icon.Storage = StorageLocation.Disk;
+            icon.Src = $"{imagesFolder}/{Bar[index].Sound}.*";
+        }
+    }
+
+    /// <summary>The keys on the clips' and the button's chips.</summary>
+    public bool HandleKey(Keys key)
+    {
+        Action? action = key switch
+        {
+            Keys.D1 or Keys.KeyPad1 => OnVisualizer,
+            Keys.D2 or Keys.KeyPad2 => OnEditor,
+            Keys.S => OnSettings,
+            _ => null
+        };
+
+        action?.Invoke();
+        return action != null;
     }
 
     /// <summary>
@@ -177,7 +257,7 @@ public class HomeInterface
     {
         if (_sweep.IsRunning && !_idle) return;
         _idle = false;
-        _lastCell = -1;
+        _lastCell = _lastStep = -1;
         _sweep.Restart();
     }
 
@@ -191,6 +271,9 @@ public class HomeInterface
         // hovered-state overrides re-run the stylesheet, restoring the styled alpha.
         if (Alpha >= 1f && _appliedAlpha >= 1f) return;
         _alpha.Apply(RootPanel, Alpha);
+        // The helper fades a box's fill only. Its light and lip go by opacity, set after the helper
+        // has read the styled alphas.
+        Band.Opacity = Alpha;
         _appliedAlpha = Alpha;
     }
 
@@ -200,13 +283,12 @@ public class HomeInterface
     }
 
     /// <summary>
-    ///     Advances the playhead and lights the steps it has just passed. The steps carry no
-    ///     animation of their own - what they show is purely a function of the head's
-    ///     position.
+    ///     Advances the playhead: a sound hops as it is reached, and the notes it has just passed
+    ///     are lit.
     ///     <br /><br />
     ///     The sweep never ends. The arrival crosses the band once with the playhead lit, then
     ///     the same pass loops at <see cref="IdleSweepSeconds" /> with the playhead hidden and
-    ///     only the trail left.
+    ///     only the hops and the trail left.
     /// </summary>
     private void UpdateSweep()
     {
@@ -216,7 +298,7 @@ public class HomeInterface
         if (progress >= 1f)
         {
             _idle = true;
-            _lastCell = -1;
+            _lastCell = _lastStep = -1;
             _sweep.Restart();
             progress = 0f;
         }
@@ -226,19 +308,37 @@ public class HomeInterface
         Playhead.Visible = !_idle;
         if (!_idle) Playhead.X = Band.Computed.Width * progress - Playhead.Computed.Width / 2f;
 
-        var reached = progress * Steps.Count;
-        for (var i = 0; i < Steps.Count; i++)
+        var reached = progress * (Sounds.Count + Notes.Count);
+        UpdateSounds((int)reached);
+
+        for (var index = 0; index < Notes.Count; index++)
         {
-            var distance = reached - i;
+            var distance = reached - Sounds.Count - index;
             var lit = distance is >= 0 and < LitTrailSteps;
 
             // Both set every frame, so the pass that switches to idle also clears the bright
-            // class off steps the arrival left lit.
-            Steps[i].SetClass("lit", lit && !_idle);
-            Steps[i].SetClass("lit-idle", lit && _idle);
+            // class off notes the arrival left lit.
+            Notes[index].SetClass("lit", lit && !_idle);
+            Notes[index].SetClass("lit-idle", lit && _idle);
         }
 
         UpdateMoai(progress);
+    }
+
+    /// <summary>Starts the hop of each sound the playhead has entered since the last frame, and moves them all.</summary>
+    private void UpdateSounds(int step)
+    {
+        while (_lastStep < step)
+            if (++_lastStep < Sounds.Count)
+            {
+                // Half as high in the idle loop: movement in the corner of the eye.
+                _soundBounces[_lastStep].FinalY =
+                    Sounds[_lastStep].Height.Value / BounceHeightDivisor * (_idle ? 0.5f : 1f);
+                _soundBounces[_lastStep].Start();
+            }
+
+        for (var index = 0; index < Sounds.Count; index++)
+            Sounds[index].TranslateY = _soundBounces[index].GetTransform_Add(Moai.Background!).Y;
     }
 
     /// <summary>
@@ -248,9 +348,9 @@ public class HomeInterface
     /// </summary>
     private void UpdateMoai(float progress)
     {
-        if (_cellTints.Count == 0 || Moai.Background is not { } stone) return;
+        if (Moai.Background is not { } stone) return;
 
-        var cell = Math.Clamp((int)(progress * _cellTints.Count), 0, _cellTints.Count - 1);
+        var cell = Math.Clamp((int)(progress * _cellTints.Length), 0, _cellTints.Length - 1);
         if (cell != _lastCell)
         {
             _lastCell = cell;

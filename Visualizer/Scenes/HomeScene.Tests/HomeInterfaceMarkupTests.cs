@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using HomeScene.Scenes;
 using OpenTK.Mathematics;
+using OpenTK.Windowing.GraphicsLibraryFramework;
 using Serilog;
 using Shared;
 using Sundex.Components.Abstractions;
@@ -52,10 +53,11 @@ public class HomeInterfaceMarkupTests
     ///     so nothing else notices when a rule is renamed out from under them.
     /// </summary>
     [Theory]
-    [InlineData("step")]
-    [InlineData("step-blue")]
-    [InlineData("step-orange")]
-    [InlineData("step-green")]
+    [InlineData("beat-line")]
+    [InlineData("sound")]
+    [InlineData("sound-icon")]
+    [InlineData("sound-value")]
+    [InlineData("note")]
     [InlineData("lit")]
     [InlineData("lit-idle")]
     [InlineData("note-attention")]
@@ -68,7 +70,7 @@ public class HomeInterfaceMarkupTests
     [Fact]
     public void UpdateNote_TurnsAmberWhenThereIsSomethingToActOn()
     {
-        var home = new HomeInterface(_context, () => { }, () => { }, () => { }, () => { });
+        var home = new HomeInterface(_context, () => { }, () => { }, () => { });
         var muted = home.UpdateLabel.Color;
 
         home.UpdateLabel.SetClass("note-attention", true);
@@ -78,15 +80,16 @@ public class HomeInterfaceMarkupTests
     }
 
     /// <summary>
-    ///     The whole screen, wired the way the scene wires it: the logic block builds the
-    ///     steps and the sweep lights them from the left. Asserted at the start of the
+    ///     The whole screen, wired the way the scene wires it: the steps are built and the
+    ///     playhead starts at their left end, in the sounds. Asserted at the start of the
     ///     sweep, the only point whose timing is known without controlling the clock.
     /// </summary>
     [Fact]
-    public void PlayIntro_ShowsThePlayheadAndLightsTheFirstStepsOnly()
+    public void PlayIntro_ShowsThePlayheadAndLeavesTheNotesDarkUntilItGetsThere()
     {
-        var home = new HomeInterface(_context, () => { }, () => { }, () => { }, () => { });
-        Assert.Equal(3 * HomeInterface.StepsPerCell, home.Steps.Count);
+        var home = new HomeInterface(_context, () => { }, () => { }, () => { });
+        Assert.Equal(HomeInterface.StepsPerCell, home.Sounds.Count);
+        Assert.Equal(HomeInterface.StepsPerCell, home.Notes.Count);
 
         home.PlayIntro();
         home.Update(_context);
@@ -95,7 +98,40 @@ public class HomeInterfaceMarkupTests
         // playhead at zero and still pass every assertion below.
         Assert.True(home.Band.Computed.Width > 0, "band resolved to no width");
         Assert.True(home.Playhead.Visible);
-        Assert.Contains("lit", home.Steps[0].Classes);
-        Assert.DoesNotContain("lit", home.Steps[^1].Classes);
+        Assert.All(home.Notes, note => Assert.DoesNotContain("lit", note.Classes));
+    }
+
+    /// <summary>Each key on a chip opens what its clip or button does, and nothing else does.</summary>
+    [Theory]
+    [InlineData(Keys.D1, "visualizer")]
+    [InlineData(Keys.KeyPad1, "visualizer")]
+    [InlineData(Keys.D2, "editor")]
+    [InlineData(Keys.KeyPad2, "editor")]
+    [InlineData(Keys.S, "settings")]
+    [InlineData(Keys.D3, null)]
+    public void HandleKey_OpensWhatTheChipNames(Keys key, string? expected)
+    {
+        string? opened = null;
+        var home = new HomeInterface(_context, () => opened = "visualizer", () => opened = "editor",
+            () => opened = "settings");
+
+        Assert.Equal(expected != null, home.HandleKey(key));
+        Assert.Equal(expected, opened);
+    }
+
+    /// <summary>The sounds shrink with the window, so they never touch at the minimum width.</summary>
+    [Theory]
+    [InlineData(1080, 720)]
+    [InlineData(1600, 900)]
+    public void Sounds_FitTheirSteps(int width, int height)
+    {
+        _context.Camera = new DollarStoreCamera(Vector3.Zero, new Vector2i(width, height));
+        var home = new HomeInterface(_context, () => { }, () => { }, () => { });
+
+        var size = home.Sounds[0].Computed.Width;
+        Assert.InRange(size, 40, 64);
+        for (var index = 1; index < home.Sounds.Count; index++)
+            Assert.True(home.Sounds[index].Computed.AbsoluteX >= home.Sounds[index - 1].Computed.AbsoluteX + size + 8,
+                $"sound {index} crowds the one before it");
     }
 }

@@ -1,54 +1,67 @@
 <sundex version="2.0" context="HomeScene.Scenes.HomeInterface">
   <style language="sundex" src="Scenes/Layout/HomeInterface.snx.ss"/>
 
-  <!-- The three tools are one continuous row split by hairlines, the way a Thirty Dollar
-       sequence is one row of steps - not three floating cards. `page` covers the whole
-       stage, so everything meant to sit on top of it (footer, settings) comes after it:
-       ties in hit-testing go to the later sibling. -->
+  <!-- The two tools are two clips on one lane of the editor's arrangement, and both hold the same
+       eight steps: as the sounds the Visualizer plays, then as the notes the Editor draws.
+       `page` covers the whole stage, so everything meant to sit on top of it (footer, settings)
+       comes after it: ties in hit-testing go to the later sibling. -->
   <layout>
     <panel id="stage" ref="Context.RootPanel">
       <flex id="page">
-        <!-- The head is the platform's own mark, and the only thing on this screen that
-             reacts: it nods and takes on a tool's colour as the playhead enters that
-             tool's cell, the way a moai does over a sound on the website. -->
+        <!-- The head is the platform's own mark: it nods and takes on a tool's colour as the
+             playhead enters that tool's clip, the way a moai does over a sound on the website. -->
         <flex id="masthead">
           <panel id="moai-slot">
             <image id="moai" ref="Context.Moai" src="Assets/Textures/moai.png" storage="assembly" texture-fit="fit"/>
           </panel>
-
-          <flex id="masthead-text">
-            <label id="eyebrow" value="T H I R T Y   D O L L A R"/>
-            <label id="wordmark" value="VISUALIZER"/>
-          </flex>
+          <label id="wordmark" value="Thirty Dollar Visualizer"/>
         </flex>
 
-        <!-- The whole cell is the target, not a button inside it - the row is the affordance. -->
-        <panel id="band" ref="Context.Band">
-          <panel id="cell-visualizer" class="cell" on.click="{Context.OnVisualizer}">
-            <flex id="steps-visualizer" class="steps" ref="Context.VisualizerSteps"/>
-            <label class="cell-title" value="Visualizer"/>
-            <label class="cell-desc" value="Play a cover back with no dropped notes."/>
-          </panel>
+        <flex id="lane">
+          <panel class="rule"/>
+          <flex id="lane-inset">
+            <!-- The beat lines are added in HomeInterface.cs, under the clips. -->
+            <panel id="band" ref="Context.Band">
+              <panel id="beat-lines" ref="Context.BeatLines"/>
 
-          <panel id="cell-drum-master" class="cell" on.click="{Context.OnDrumMaster}">
-            <flex id="steps-drum-master" class="steps" ref="Context.DrumMasterSteps"/>
-            <label class="cell-title" value="Drum Master"/>
-            <label class="cell-desc" value="Play a loaded sequence live on taiko lanes."/>
-          </panel>
+              <!-- The whole clip is the target, not a button inside it. -->
+              <flex id="cell-visualizer" class="cell" group="true" on.click="{Context.OnVisualizer}">
+                <panel class="[clip,clip-blue]" ref="Context.VisualizerClip">
+                  <panel class="clip-light"/>
+                  <flex class="clip-strip">
+                    <flex class="key-chip"><label class="key-chip-label" value="1"/></flex>
+                    <label class="clip-name" value="Visualizer"/>
+                  </flex>
+                  <panel class="[clip-body,clip-body-blue]">
+                    <panel class="[clip-body-top,clip-body-blue]"/>
+                    <panel class="clip-steps" ref="Context.SoundRow"/>
+                    <label class="clip-desc" value="Play a cover back with no dropped notes."/>
+                  </panel>
+                </panel>
+              </flex>
 
-          <panel id="cell-editor" class="cell" on.click="{Context.OnEditor}">
-            <flex id="steps-editor" class="steps" ref="Context.EditorSteps"/>
-            <label class="cell-title" value="Editor"/>
-            <label class="cell-desc" value="Build a cover track by track and export it."/>
-          </panel>
+              <flex id="cell-editor" class="cell" group="true" on.click="{Context.OnEditor}">
+                <panel class="[clip,clip-green]" ref="Context.EditorClip">
+                  <panel class="clip-light"/>
+                  <flex class="clip-strip">
+                    <flex class="key-chip"><label class="key-chip-label" value="2"/></flex>
+                    <label class="clip-name" value="Editor"/>
+                  </flex>
+                  <panel class="[clip-body,clip-body-green]">
+                    <panel class="[clip-body-top,clip-body-green]"/>
+                    <panel class="clip-steps" ref="Context.NoteRow"/>
+                    <label class="clip-desc" value="Build a cover track by track and export it."/>
+                  </panel>
+                </panel>
+              </flex>
 
-          <panel class="divider" id="divider-left"/>
-          <panel class="divider" id="divider-right"/>
-
-          <panel id="playhead" ref="Context.Playhead">
-            <panel id="playhead-line"/>
-          </panel>
-        </panel>
+              <panel id="playhead" ref="Context.Playhead">
+                <panel id="playhead-line"/>
+              </panel>
+            </panel>
+          </flex>
+          <panel class="rule"/>
+        </flex>
       </flex>
 
       <!-- Both values are the defaults for a build that isn't checking for updates; Home
@@ -60,7 +73,7 @@
       </flex>
 
       <flex id="topbar">
-        <button id="settings-button" on.click="{Context.OnSettings}">
+        <button id="settings-button" class="dialog-button" ref="Context.SettingsButton" on.click="{Context.OnSettings}">
           <label value="Settings"/>
         </button>
       </flex>

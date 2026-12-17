@@ -1,5 +1,6 @@
 using HomeScene.Scenes;
 using Sundex.Components.Panels;
+using Sundex.Core.Renderer.Planes;
 
 namespace HomeScene.Tests;
 
@@ -21,7 +22,7 @@ public class HomeInterfaceFadeTests
 
     private HomeInterface Build()
     {
-        return new HomeInterface(_context, () => { }, () => { }, () => { }, () => { });
+        return new HomeInterface(_context, () => { }, () => { }, () => { });
     }
 
     [Fact]
@@ -38,7 +39,7 @@ public class HomeInterfaceFadeTests
         home.Update(_context);
 
         Assert.Equal(0f, StageAlpha(home), 4);
-        Assert.All(home.Steps, step => Assert.Equal(0f, ((Panel)step).Background!.Color.W, 4));
+        Assert.All(home.Notes, note => Assert.Equal(0f, note.Background!.Color.W, 4));
     }
 
     [Fact]
@@ -54,6 +55,30 @@ public class HomeInterfaceFadeTests
         home.Alpha = 1f;
         home.Update(_context);
         Assert.Equal(styled, StageAlpha(home), 4);
+    }
+
+    /// <summary>
+    ///     A clip's light and lip are not its fill, which is all the fade helper knows: they have
+    ///     to go with it, or they show as bands over the loading screen.
+    /// </summary>
+    [Fact]
+    public void Update_FadesAClipsLightAndLipWithItsFill()
+    {
+        var home = Build();
+        home.Alpha = 0f;
+        home.Update(_context);
+        var clip = (BoxPlane)home.VisualizerClip.Background!;
+        var body = (BoxPlane)home.VisualizerClip.Children.OfType<Panel>()
+            .Single(panel => panel.Classes.Contains("clip-body")).Background!;
+        Assert.Equal(0f, clip.Color.W, 4);
+        Assert.Equal(0f, clip.GlowColor.W, 4);
+        Assert.Equal(0f, body.BorderColor.W, 4);
+
+        home.Alpha = 1f;
+        home.Update(_context);
+        Assert.Equal(1f, clip.Color.W, 4);
+        Assert.True(clip.GlowColor.W > 0, "the light never came back");
+        Assert.Equal(1f, body.BorderColor.W, 4);
     }
 
     /// <summary>
