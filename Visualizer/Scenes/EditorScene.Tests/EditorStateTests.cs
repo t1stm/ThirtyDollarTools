@@ -709,6 +709,73 @@ public class EditorStateTests
     }
 
     [Fact]
+    public void NudgeNotes_PastTheTracksEnd_GrowsIt_ButNotUpOrDown()
+    {
+        var state = new EditorState();
+        var track = state.AddTrack(); // one 16-step bar
+        var segment = track.Segments[0];
+        state.OpenTrack(track);
+        var note = state.AddNote(segment, 13, MakeInstrument(state, "boom"), 0);
+        note.Automation = new AudioKeyframeManager { End = 4 }; // hangs a step over the end already
+        state.SetNoteSelection([note]);
+
+        state.NudgeNotes(0, 1, 60);
+        Assert.Equal(1, segment.Bars);
+
+        state.NudgeNotes(1, 0, 60);
+        Assert.Equal((14, 2), (note.Step, segment.Bars)); // to the note's end, not just its start
+
+        state.Undo();
+        Assert.Equal((13, 1), (note.Step, segment.Bars));
+    }
+
+    [Fact]
+    public void UndoingANote_LeavesBarsTypedInSince()
+    {
+        var state = new EditorState();
+        var track = state.AddTrack();
+        var segment = track.Segments[0];
+        state.OpenTrack(track);
+        var boom = MakeInstrument(state, "boom");
+
+        state.AddNote(segment, 0, boom, 0);
+        state.Edit(() => segment.Bars = 3); // the inspector's field, which has no undo entry
+        state.Undo();
+        Assert.Equal(3, segment.Bars);
+
+        state.AddNote(segment, 48, boom, 0);
+        Assert.Equal(4, segment.Bars);
+        state.Edit(() => segment.Bars = 8);
+        state.Undo();
+        Assert.Equal(8, segment.Bars);
+    }
+
+    [Fact]
+    public void ATrimmedClip_KeepsItsCuts_ThroughCopyPasteAndConversion()
+    {
+        var state = new EditorState();
+        var track = state.AddTrack();
+        state.AddNote(track.Segments[0], 0, MakeInstrument(state, "boom"), 0);
+        var clip = state.PlaceTrack(track, 0, 5);
+        state.TrimPlacements([(clip, 5, 1, 3)]);
+        state.SetPlacementSelection([clip]);
+
+        state.CopySelection();
+        state.Paste();
+        Assert.Equal((5, 1, 3d), Cuts(state.SelectedPlacement!));
+        Assert.NotSame(clip, state.SelectedPlacement);
+
+        state.ConvertTrack(track);
+        Assert.All(state.Project.Placements, placement => Assert.Equal((5, 1, 3d), Cuts(placement)));
+        return;
+
+        static (double, double, double?) Cuts(TrackPlacement placement)
+        {
+            return (placement.StartQuarterNotes, placement.PatternStart, placement.PatternEnd);
+        }
+    }
+
+    [Fact]
     public void NudgePlacements_MovesEveryClip_AsOneUndoEntry()
     {
         var state = new EditorState();
@@ -1292,7 +1359,7 @@ public class EditorStateTests
     }
 
     [Fact]
-    public void PasteNotes_DropsThoseBeyondTheTargetTracksEnd()
+    public void PasteNotes_BeyondTheTargetTracksEnd_GrowsItToHoldThem()
     {
         var state = new EditorState();
         var source = state.AddTrack(); // default: one 16-step segment
@@ -1307,13 +1374,19 @@ public class EditorStateTests
         var target = state.AddTrack();
         target.Segments[0].Bars = 1;
         target.Segments[0].Numerator = 1;
-        target.Segments[0].StepsPerBeat = 4; // 4 steps total: global step 15 falls off the end
+        target.Segments[0].StepsPerBeat = 4; // 4 steps total: global step 15 is three bars further
         state.OpenTrack(target);
 
         state.Paste();
 
-        var pasted = Assert.Single(target.Segments[0].Notes);
-        Assert.Equal(0, pasted.Step); // only the in-range note survived, not truncated to step 3
+        Assert.Equal([0, 15], target.Segments[0].Notes.Select(note => note.Step));
+        Assert.Equal(4, target.Segments[0].Bars);
+
+        state.Undo();
+        Assert.Empty(target.Segments[0].Notes);
+        Assert.Equal(1, target.Segments[0].Bars);
+        state.Redo();
+        Assert.Equal((2, 4), (target.Segments[0].Notes.Count, target.Segments[0].Bars));
     }
 
     [Fact]

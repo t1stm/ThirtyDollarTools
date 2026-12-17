@@ -43,8 +43,12 @@ public partial class ArrangementView
     /// <summary>Test seam: every miniature mark the last layout drew, view-local, with its color.</summary>
     internal IReadOnlyList<(Vector4 Rect, Vector4 Color)> MiniatureMarks => _miniatureMarks;
 
-    /// <summary>One note of a piano-roll track, on the arrangement's clock: quarters at the root BPM.</summary>
-    private readonly record struct Dash(double Quarter, double Length, double Value, double? Volume);
+    /// <summary>
+    ///     One note of a piano-roll track, on the arrangement's clock: quarters at the root BPM.
+    ///     A <paramref name="Held" /> one has a length of its own, so it still sounds in a clip
+    ///     whose cut start falls inside it.
+    /// </summary>
+    private readonly record struct Dash(double Quarter, double Length, double Value, double? Volume, bool Held);
 
     /// <summary>One beat of a faithful track: the first sound the walk plays there, and how long until the next.</summary>
     private readonly record struct Beat(double Quarter, double Length, string Sound, double? Volume);
@@ -97,13 +101,14 @@ public partial class ArrangementView
             if (!_miniatures.TryGetValue(track, out var miniature))
                 _miniatures[track] = miniature = Build(track);
 
-            if (track is FaithfulTrack) DrawBeats(miniature, tile, absX, absY, width, start, ref used);
-            else DrawDashes(miniature, ColorOf(track), block.Selected, tile, absX, absY, width, start, ref used);
+            var from = block.Placement.PatternStart;
+            if (track is FaithfulTrack) DrawBeats(miniature, from, tile, absX, absY, width, start, ref used);
+            else DrawDashes(miniature, from, ColorOf(track), block.Selected, tile, absX, absY, width, start, ref used);
         }
     }
 
-    private void DrawDashes(Miniature miniature, Vector4 color, bool selected, Vector4 tile, float absX, float absY,
-        float width, int start, ref int used)
+    private void DrawDashes(Miniature miniature, double from, Vector4 color, bool selected, Vector4 tile, float absX,
+        float absY, float width, int start, ref int used)
     {
         var span = Math.Max(1, miniature.Highest - miniature.Lowest);
         var tint = Vector4.Lerp(color, Vector4.One, selected ? SelectedDashLift : DashLift);
@@ -116,9 +121,13 @@ public partial class ArrangementView
         var drawn = 0;
         foreach (var dash in miniature.Dashes)
         {
-            var x = tile.X + (float)(dash.Quarter * PixelsPerQuarter);
+            // Past a cut start: what sounds there, from the clip's own edge on.
+            var hidden = Math.Max(0, from - dash.Quarter);
+            if (hidden > 1e-9 && (!dash.Held || hidden >= dash.Length - 1e-9)) continue;
+
+            var x = tile.X + (float)((dash.Quarter + hidden - from) * PixelsPerQuarter);
             if (x >= right) break;
-            var dashWidth = Math.Max(2, Math.Min((float)(dash.Length * PixelsPerQuarter) - 1, right - x));
+            var dashWidth = Math.Max(2, Math.Min((float)((dash.Length - hidden) * PixelsPerQuarter) - 1, right - x));
             if (x + dashWidth < 0) continue;
 
             // One dash per row and pixel column: the first one there wins.
@@ -133,8 +142,8 @@ public partial class ArrangementView
         }
     }
 
-    private void DrawBeats(Miniature miniature, Vector4 tile, float absX, float absY, float width, int start,
-        ref int used)
+    private void DrawBeats(Miniature miniature, double from, Vector4 tile, float absX, float absY, float width,
+        int start, ref int used)
     {
         var right = Math.Min(tile.X + tile.Z - 2, width);
         var beatHeight = Math.Max(2, tile.W - BeatTop - BeatFoot);
@@ -142,7 +151,9 @@ public partial class ArrangementView
         var drawn = 0;
         foreach (var beat in miniature.Beats)
         {
-            var x = tile.X + (float)(beat.Quarter * PixelsPerQuarter);
+            if (beat.Quarter < from - 1e-9) continue;
+
+            var x = tile.X + (float)((beat.Quarter - from) * PixelsPerQuarter);
             if (x >= right) break;
             var beatWidth = Math.Max(2, Math.Min((float)(beat.Length * PixelsPerQuarter) - 1, right - x));
             if (x + beatWidth < 0) continue;
@@ -200,12 +211,11 @@ public partial class ArrangementView
             if (note.IsCut) continue;
             var step = track.GlobalStepOf(segment, note);
             // The note's drawn length, as the note editor draws it: its automation's end, or a step.
-            var steps = note.Automation is { End: > 0 } automation
-                ? Math.Max(1, automation.EndSteps(segment.StepMinutes(track.Timing.BPM)))
-                : 1;
+            var steps = note.LengthSteps(segment.StepMinutes(track.Timing.BPM));
             var startMinutes = track.MinutesAtStepPosition(step);
             var endMinutes = track.MinutesAtStepPosition(step + steps);
-            dashes.Add(new Dash(startMinutes * bpm, (endMinutes - startMinutes) * bpm, note.Value, note.Volume));
+            dashes.Add(new Dash(startMinutes * bpm, (endMinutes - startMinutes) * bpm, note.Value, note.Volume,
+                note.Automation is { End: > 0 }));
             lowest = Math.Min(lowest, note.Value);
             highest = Math.Max(highest, note.Value);
         }

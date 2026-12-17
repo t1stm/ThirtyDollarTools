@@ -64,6 +64,12 @@ internal static partial class Logs
     public static partial void ClipPlaced(this ILogger logger, string track, int channel, double start);
 
     [Conditional("DEBUG")]
+    [LoggerMessage(LogLevel.Information,
+        "Clip trimmed: {Track} at {Start} quarters, {Length} long from {PatternStart} into its pattern")]
+    public static partial void ClipTrimmed(this ILogger logger, string track, double start, double patternStart,
+        double length);
+
+    [Conditional("DEBUG")]
     [LoggerMessage(LogLevel.Information, "Pasted {Count} {What}")]
     public static partial void Pasted(this ILogger logger, int count, string what);
 

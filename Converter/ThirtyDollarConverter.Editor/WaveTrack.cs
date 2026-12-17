@@ -46,7 +46,7 @@ public sealed class WaveTrack(TimingInfo timing, int id) : ProjectTrack(timing, 
     }
 
     internal override IEnumerable<(double Minutes, BaseEvent Event)> TimedNotes(double startMinutes = 0,
-        float projectTranspose = 0, IReadOnlyList<CutPoint>? cuts = null)
+        float projectTranspose = 0, IReadOnlyList<CutPoint>? cuts = null, ClipWindow? window = null)
     {
         return [];
     }

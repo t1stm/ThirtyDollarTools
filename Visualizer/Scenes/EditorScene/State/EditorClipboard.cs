@@ -49,5 +49,6 @@ public sealed class EditorClipboard
     /// </summary>
     public sealed record NoteEntry(int GlobalStep, Note Snapshot);
 
-    public sealed record PlacementEntry(ProjectTrack Track, int Channel, double StartQuarterNotes);
+    public sealed record PlacementEntry(ProjectTrack Track, int Channel, double StartQuarterNotes, double PatternStart,
+        double? PatternEnd);
 }

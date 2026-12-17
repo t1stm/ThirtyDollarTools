@@ -84,7 +84,7 @@ public partial class TrackEditorView
     /// <summary>
     ///     Pressing an empty cell places the active sound immediately (FL paint style)
     ///     and captures the pointer: holding the button and sweeping paints a note into
-    ///     every new cell crossed. Presses on existing notes never reach here - their
+    ///     every new cell crossed, past the track's end too. Presses on existing notes never reach here - their
     ///     blocks win the hit-test (and dragging those moves them instead).
     /// </summary>
     public override bool HandlePress(float x, float y)
@@ -242,21 +242,28 @@ public partial class TrackEditorView
     /// <summary>
     ///     Converts a ruler click's absolute x into an arrangement-timeline seek: the track can
     ///     be placed on the arrangement more than once, so this seeks the occurrence nearest the
-    ///     current playhead rather than guessing "first".
+    ///     current playhead rather than guessing "first" - among the clips that play the clicked
+    ///     spot, if any does. A spot they all cut off seeks to the closest one's cut.
     /// </summary>
     private void SeekToPointer(float absX)
     {
         if (_state.OpenedTrack is not { } track || OnSeekQuarters == null) return;
 
         var steps = Math.Max(0, (absX - Computed.AbsoluteX - GutterWidth + _geometry.ScrollX) / PixelsPerStep);
-        var localMinutes = track.MinutesAtStepPosition(steps);
+        var bpm = _state.Project.RootTiming.BPM;
+        var local = track.MinutesAtStepPosition(steps) * bpm;
 
-        var placements = _state.Project.Placements.Where(p => p.Track == track).ToArray();
+        var placements = _state.Project.Placements.Where(clip => clip.Track == track).ToArray();
         if (placements.Length == 0) return;
-        var placement = placements.Length == 1
-            ? placements[0]
-            : placements.MinBy(p => Math.Abs(p.StartQuarterNotes - PlayheadQuarters))!;
+        var placement = placements.MinBy(clip =>
+            (Math.Abs(Played(clip) - local), Math.Abs(clip.StartQuarterNotes - PlayheadQuarters)))!;
 
-        OnSeekQuarters.Invoke(placement.StartQuarterNotes + localMinutes * _state.Project.RootTiming.BPM);
+        OnSeekQuarters.Invoke(placement.StartQuarterNotes + Played(placement) - placement.PatternStart);
+        return;
+
+        double Played(TrackPlacement clip)
+        {
+            return Math.Clamp(local, clip.PatternStart, clip.PatternStart + clip.LengthQuarterNotes(bpm));
+        }
     }
 }

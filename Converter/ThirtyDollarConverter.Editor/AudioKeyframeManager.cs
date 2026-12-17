@@ -45,7 +45,7 @@ public class AudioKeyframeManager
     ///     at a sixteenth grid, and SequenceBuilder rounds steps to 6 decimals, so anything
     ///     inside this lands on the same step of the exported sequence anyway.
     /// </summary>
-    private const double CoincidentMinutes = 1e-9;
+    internal const double CoincidentMinutes = 1e-9;
 
     private readonly List<AudioKeyframe> _keyframes = [];
     private float _automationOffset;

@@ -296,16 +296,20 @@ public sealed class FaithfulTrack(TimingInfo timing, int id) : ProjectTrack(timi
     }
 
     internal override IEnumerable<(double Minutes, BaseEvent Event)> TimedNotes(double startMinutes = 0,
-        float projectTranspose = 0, IReadOnlyList<CutPoint>? cuts = null)
+        float projectTranspose = 0, IReadOnlyList<CutPoint>? cuts = null, ClipWindow? window = null)
     {
         var transpose = Transpose ?? projectTranspose;
         var walk = Walk();
+        var clip = window ?? ClipWindow.Whole;
 
         foreach (var walked in walk.Events)
         {
             // The walk reports what it swallowed so a view can animate it; re-emitting a
             // "!speed" or a "!combine" here would apply it a second time.
             if (walked.VisualOnly) continue;
+
+            var minutes = startMinutes + walk.MinutesOf(walked);
+            if (!clip.Contains(minutes)) continue;
 
             // A copy per call, not per walk: the cached walk's events are shared, and everything
             // downstream treats what it gets as its own - a transpose is written straight onto
@@ -317,7 +321,7 @@ public sealed class FaithfulTrack(TimingInfo timing, int id) : ProjectTrack(timi
                 copy.WorkingValue = copy.Value;
             }
 
-            yield return (startMinutes + walk.MinutesOf(walked), copy);
+            yield return (minutes, copy);
         }
     }
 

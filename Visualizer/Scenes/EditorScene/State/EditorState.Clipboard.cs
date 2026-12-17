@@ -35,14 +35,15 @@ public partial class EditorState
         {
             if (_placements.Count == 0) return;
             _clipboard.SetPlacements(_placements.Items
-                .Select(p => new EditorClipboard.PlacementEntry(p.Track, p.Channel, p.StartQuarterNotes)));
+                .Select(p => new EditorClipboard.PlacementEntry(p.Track, p.Channel, p.StartQuarterNotes,
+                    p.PatternStart, p.PatternEnd)));
         }
     }
 
     /// <summary>
     ///     Pastes the clipboard payload in place: notes into the opened track (mapped through
-    ///     <see cref="ProjectTrack.SegmentAtGlobalStep" />, dropping any past the track's end),
-    ///     placements as fresh clips on the arrangement. Always one clone per copied note - a
+    ///     <see cref="ProjectTrack.SegmentAtGlobalStep" />, growing the track to hold any past its
+    ///     end), placements as fresh clips on the arrangement. Always one clone per copied note - a
     ///     clone landing on an identical existing note stacks on top of it, so the paste stays
     ///     one-to-one with the copy and can be dragged off the originals as a whole.
     ///     Cross-editor mismatches (a notes payload while the arrangement is shown, or vice
@@ -80,7 +81,7 @@ public partial class EditorState
             var pasted = new List<(TrackSegment Segment, Note Note)>();
             foreach (var entry in noteEntries)
             {
-                if (layout.SegmentAt(entry.GlobalStep) is not { } mapped) continue;
+                if (layout.SegmentAtOrPast(entry.GlobalStep) is not { } mapped) continue;
                 var (segment, localStep) = mapped;
                 var clone = entry.Snapshot.Duplicate();
                 clone.Step = localStep;
@@ -90,15 +91,18 @@ public partial class EditorState
             }
 
             if (pasted.Count == 0) return;
+            var growth = GrowToHold(track, pasted);
             SetNoteSelection(pasted.Select(p => p.Note));
             _undoHistory.Push(
                 () =>
                 {
                     foreach (var (segment, note) in pasted) segment.Notes.Remove(note);
+                    growth?.Undo();
                 },
                 () =>
                 {
                     foreach (var (segment, note) in pasted) segment.Notes.Add(note);
+                    growth?.Redo();
                 });
             Touch();
             Logger.Pasted(pasted.Count, "notes");
@@ -107,7 +111,8 @@ public partial class EditorState
         {
             if (OpenedTrack != null) return; // cross-editor mismatch
             var pasted = placementEntries
-                .Select(entry => Project.Place(entry.Track, entry.Channel, entry.StartQuarterNotes))
+                .Select(entry => Project.Place(entry.Track, entry.Channel, entry.StartQuarterNotes,
+                    entry.PatternStart, entry.PatternEnd))
                 .ToArray();
 
             SetPlacementSelection(pasted);

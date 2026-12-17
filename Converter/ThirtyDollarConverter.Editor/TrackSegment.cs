@@ -35,6 +35,13 @@ public class TrackSegment
     /// </summary>
     public int StepCount => Bars * Numerator * StepsPerBeat;
 
+    /// <summary>The fewest bars of this segment's signature that hold <paramref name="steps" /> grid steps.</summary>
+    public int BarsFor(double steps)
+    {
+        // The slack is for a length typed in seconds landing a hair past the bar line.
+        return (int)Math.Ceiling(steps / (Numerator * StepsPerBeat) - 1e-4);
+    }
+
     /// <summary>
     ///     Length of one grid step in minutes, at the given quarter-note BPM.
     /// </summary>

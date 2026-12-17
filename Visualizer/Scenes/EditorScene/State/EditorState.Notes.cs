@@ -8,6 +8,9 @@ namespace EditorScene.State;
 /// </summary>
 public partial class EditorState
 {
+    /// <summary>What the running drag, or the last edit, has grown the track by.</summary>
+    private TrackGrowth? _growth;
+
     public TrackSegment? SelectedSegment { get; private set; }
 
     public void SelectSegment(TrackSegment? segment)
@@ -39,6 +42,11 @@ public partial class EditorState
         return true;
     }
 
+    /// <summary>
+    ///     Adds a note. One reaching past the end of the opened track - by where it starts, or by
+    ///     a length copied from another note - gives the track the bars to hold it, in the same
+    ///     undo entry.
+    /// </summary>
     public Note AddNote(TrackSegment segment, int step, Instrument instrument, double value, bool isCut = false)
     {
         // A cut note always has default Volume/Pan/Offset/Automation (see Note.IsCut) -
@@ -56,7 +64,20 @@ public partial class EditorState
             IsCut = isCut
         };
         segment.Notes.Add(note);
-        _undoHistory.PushInsert(segment.Notes, note, segment.Notes.Count - 1);
+        var growth = OpenedTrack is { } track && track.Segments.Contains(segment)
+            ? GrowToHold(track, [(segment, note)])
+            : null;
+        _undoHistory.Push(
+            () =>
+            {
+                segment.Notes.Remove(note);
+                growth?.Undo();
+            },
+            () =>
+            {
+                segment.Notes.Add(note);
+                growth?.Redo();
+            });
         Touch();
         Logger.NoteAdded(step, instrument.Name, value, isCut);
         return note;
@@ -115,14 +136,33 @@ public partial class EditorState
     }
 
     /// <summary>
+    ///     Gives the track's last segment the bars to hold notes just put in the track to their
+    ///     ends. Null when no segment of it has any steps.
+    /// </summary>
+    private static TrackGrowth? GrowToHold(ProjectTrack track,
+        IReadOnlyList<(TrackSegment Segment, Note Note)> placed)
+    {
+        var layout = new TrackLayout(track);
+        if (layout.Last is not { } last) return null;
+
+        var growth = new TrackGrowth(last);
+        growth.Reach(layout, placed.Max(pair => layout.GlobalStepOf(pair.Segment, pair.Note.Step) +
+                                                pair.Note.LengthSteps(pair.Segment.StepMinutes(track.Timing.BPM))));
+        return growth;
+    }
+
+    /// <summary>
     ///     Moves every given note to its target (segment, step, value) together, as one shared
     ///     drag gesture - dragging any note of a selection moves the whole group. Every drag
     ///     frame calls this again with the group's latest targets;
     ///     <see cref="BeginGesture" /> + <see cref="UndoHistory.PushOrMergeMove" />, keyed on
     ///     the first note in the list, collapse the run into one undo entry.
+    ///     <paramref name="reach" /> is the track-absolute step the track has to hold them to:
+    ///     its last segment gains bars as a drag leaves the track, and gives them back as the
+    ///     same drag returns. Zero asks for no more than the gesture found.
     /// </summary>
     public void MoveSelectedNotes(ProjectTrack track,
-        IReadOnlyList<(Note Note, TrackSegment Segment, int Step, double Value, float? End)> targets)
+        IReadOnlyList<(Note Note, TrackSegment Segment, int Step, double Value, float? End)> targets, double reach = 0)
     {
         if (targets.Count == 0) return;
 
@@ -131,7 +171,9 @@ public partial class EditorState
             .Select(t => (t.Note, Segment: FindSegment(layout, t.Note), t.Note.Step, t.Note.Value,
                 End: t.Note.Automation?.End))
             .ToArray();
-        var changed = false;
+        if (_growth?.Holds(layout.Last) != true) _growth = layout.Last is { } last ? new TrackGrowth(last) : null;
+        var growth = _growth;
+        var changed = growth?.Reach(layout, reach) ?? false;
         for (var i = 0; i < targets.Count; i++)
         {
             var (note, segment, step, value, end) = targets[i];
@@ -144,8 +186,16 @@ public partial class EditorState
         Apply(track, targets);
 
         _undoHistory.PushOrMergeMove(targets[0].Note,
-            () => Apply(track, before),
-            () => Apply(track, targets));
+            () =>
+            {
+                Apply(track, before);
+                growth?.Undo();
+            },
+            () =>
+            {
+                Apply(track, targets);
+                growth?.Redo();
+            });
         Touch();
     }
 
@@ -208,28 +258,33 @@ public partial class EditorState
     /// <summary>
     ///     Arrow-key nudge of the selected notes: whole steps along the track and values
     ///     up/down, clamped the same way a drag is (<paramref name="maxValue" /> is the
-    ///     view's value range). One <see cref="BeginGesture" /> per call, so a keystroke is
-    ///     its own undo entry rather than merging into the drag before it.
+    ///     view's value range) and growing the track the same way past its end. One
+    ///     <see cref="BeginGesture" /> per call, so a keystroke is its own undo entry rather
+    ///     than merging into the drag before it.
     /// </summary>
     public void NudgeNotes(int stepDelta, double valueDelta, double maxValue)
     {
         if (OpenedTrack is not { } track || _notes.Count == 0) return;
 
         var layout = new TrackLayout(track);
-        var maxGlobalStep = Math.Max(0, layout.TotalSteps - 1);
+        var reach = 0d;
         var targets = new List<(Note Note, TrackSegment Segment, int Step, double Value, float? End)>(_notes.Count);
         foreach (var note in _notes.Items)
         {
-            var globalStep = Math.Clamp(
-                layout.GlobalStepOf(FindSegment(layout, note), note.Step) + stepDelta, 0, maxGlobalStep);
-            if (layout.SegmentAt(globalStep) is not { } mapped) continue;
+            var segment = FindSegment(layout, note);
+            var globalStep = Math.Max(0, layout.GlobalStepOf(segment, note.Step) + stepDelta);
+            if (layout.SegmentAtOrPast(globalStep) is not { } mapped) continue;
+            // Only a note moved further along asks for room: one that already hung over the end
+            // is left hanging when it is nudged up, down or back.
+            if (stepDelta > 0)
+                reach = Math.Max(reach, globalStep + note.LengthSteps(segment.StepMinutes(track.Timing.BPM)));
 
             targets.Add((note, mapped.Segment, mapped.LocalStep,
                 Math.Clamp(note.Value + valueDelta, -maxValue, maxValue), note.Automation?.End));
         }
 
         BeginGesture();
-        MoveSelectedNotes(track, targets);
+        MoveSelectedNotes(track, targets, reach);
     }
 
     /// <summary>

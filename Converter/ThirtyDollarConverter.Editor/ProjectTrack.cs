@@ -284,11 +284,18 @@ public class ProjectTrack(TimingInfo timing, int id)
     ///     automation per note reads them - its own, or else the first track automation that
     ///     applies to it - since every automation on a note expands against it in parallel, and
     ///     two reading the cuts would repair the same cut twice.
+    ///     <paramref name="window" /> is the part of it a trimmed clip plays; null is all of it.
+    ///     A note held over either edge sounds for the stretch of it that is inside.
     /// </summary>
     internal virtual IEnumerable<(double Minutes, BaseEvent Event)> TimedNotes(double startMinutes = 0,
-        float projectTranspose = 0, IReadOnlyList<CutPoint>? cuts = null)
+        float projectTranspose = 0, IReadOnlyList<CutPoint>? cuts = null, ClipWindow? window = null)
     {
         var transpose = Transpose ?? projectTranspose;
+        var clip = window ?? ClipWindow.Whole;
+        if (double.IsFinite(clip.Start))
+            cuts = clip.Cuts(cuts, _segments.SelectMany(segment => segment.Notes)
+                .SelectMany(note => note.Instrument.SoundNames).ToHashSet());
+
         var offset = startMinutes;
         foreach (var segment in _segments)
         {
@@ -296,6 +303,8 @@ public class ProjectTrack(TimingInfo timing, int id)
             foreach (var note in segment.Notes)
             {
                 var minutes = offset + note.Step * step_minutes;
+                if (clip.IsPast(minutes)) continue;
+
                 var transposed = transpose == 0
                     ? note
                     : new Note
@@ -310,15 +319,17 @@ public class ProjectTrack(TimingInfo timing, int id)
                         IsCut = note.IsCut
                     };
 
-                foreach (var ev in transposed.ToEvents())
-                    yield return (minutes, ev);
+                if (clip.Contains(minutes))
+                    foreach (var ev in transposed.ToEvents())
+                        yield return (minutes, ev);
 
                 if (note.IsCut) continue; // a cut has no value/sound for automation to expand against
 
                 var resume_cuts = cuts;
                 if (transposed.Automation is not null)
                 {
-                    foreach (var generated in transposed.Automation.Expand(transposed, minutes, step_minutes, cuts))
+                    foreach (var generated in clip.Trim(
+                                 transposed.Automation.Expand(transposed, minutes, step_minutes, cuts)))
                         yield return generated;
                     resume_cuts = null;
                 }
@@ -327,7 +338,8 @@ public class ProjectTrack(TimingInfo timing, int id)
                 {
                     if (automation.Sounds is { } sounds &&
                         !note.Instrument.Sounds.Any(sound => sounds.Contains(sound.Sound))) continue;
-                    foreach (var generated in automation.Keyframes.Expand(transposed, minutes, step_minutes, resume_cuts))
+                    foreach (var generated in clip.Trim(
+                                 automation.Keyframes.Expand(transposed, minutes, step_minutes, resume_cuts)))
                         yield return generated;
                     resume_cuts = null;
                 }

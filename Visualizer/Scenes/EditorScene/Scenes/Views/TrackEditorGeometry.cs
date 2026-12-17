@@ -86,6 +86,9 @@ public sealed class TrackEditorGeometry
     /// </summary>
     public bool RevealEndPending { get; set; }
 
+    /// <summary>Where the track's end was when it opened - a note placed past it must not move the view.</summary>
+    private float _openedEndPx;
+
     /// <summary>
     ///     Opening <paramref name="contentPx" /> of track: arms <see cref="RevealEndPending" />
     ///     when the viewport starts past its end. A view still showing any of it is left alone.
@@ -93,17 +96,18 @@ public sealed class TrackEditorGeometry
     public void TrackOpened(float contentPx)
     {
         RevealEndPending = contentPx <= ScrollX;
+        _openedEndPx = contentPx;
     }
 
     /// <summary>
-    ///     While <see cref="RevealEndPending" />, scrolls the track's end - <paramref name="contentPx" />
-    ///     from the grid's start - to the middle of the viewport; a track shorter than half of
-    ///     it ends up shown from its start once <see cref="ClampScroll" /> runs. Re-applied on
-    ///     every layout, so the last <see cref="SetViewport" /> width wins.
+    ///     While <see cref="RevealEndPending" />, scrolls the track's end, as it was opened, to
+    ///     the middle of the viewport; a track shorter than half of it ends up shown from its
+    ///     start once <see cref="ClampScroll" /> runs. Re-applied on every layout, so the last
+    ///     <see cref="SetViewport" /> width wins.
     /// </summary>
-    public void RevealEnd(float contentPx)
+    public void RevealEnd()
     {
-        if (RevealEndPending) ScrollX = contentPx - (ViewWidth - GutterWidth) / 2;
+        if (RevealEndPending) ScrollX = _openedEndPx - (ViewWidth - GutterWidth) / 2;
     }
 
     /// <summary>
@@ -132,7 +136,11 @@ public sealed class TrackEditorGeometry
         Nav.ScaleRowsAt(localY - GridTop, dy);
     }
 
-    /// <summary>Maps a local x to (segment, local step); null outside the track's grid.</summary>
+    /// <summary>
+    ///     Maps a local x to (segment, local step). Past the track's end the last segment's steps
+    ///     carry on: placing a note there is what grows it. Left of the first step is null, or
+    ///     that step under <paramref name="clamp" />.
+    /// </summary>
     public (TrackSegment? segment, int step) StepAt(ProjectTrack? track, float localX, bool clamp)
     {
         if (track == null) return (null, 0);
@@ -152,10 +160,10 @@ public sealed class TrackEditorGeometry
             if (step < segment.StepCount) return (segment, step);
             step -= segment.StepCount;
             last = segment;
-            lastStep = segment.StepCount - 1;
+            lastStep = segment.StepCount;
         }
 
-        return clamp && last != null ? (last, lastStep) : (null, 0);
+        return (last, lastStep + step);
     }
 
     /// <summary>

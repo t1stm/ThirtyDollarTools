@@ -63,6 +63,16 @@ public class Note
     public bool IsCut { get; set; }
 
     /// <summary>
+    ///     How many grid steps the note is drawn across: its automation's end, or one step when
+    ///     it has none. Never shorter than a step, so a stub automation still shows a note.
+    ///     <paramref name="stepMinutes" /> is how long a step of its own segment lasts.
+    /// </summary>
+    public float LengthSteps(double stepMinutes)
+    {
+        return Automation is { End: > 0 } automation ? Math.Max(1, automation.EndSteps(stepMinutes)) : 1;
+    }
+
+    /// <summary>
     ///     Deep copy: Automation is cloned so editing one note's keyframes can't reach the
     ///     other. Instrument stays referenced (shared project resource, not owned by the note).
     /// </summary>

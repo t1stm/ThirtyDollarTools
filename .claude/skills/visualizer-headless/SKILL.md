@@ -64,7 +64,7 @@ bash $S/viz.sh click 126 50; bash $S/viz.sh wait 'Dialog opened'; bash $S/viz.sh
 The editor's lines are `[hh:mm:ss INF Editor] ...`, all in
 `Visualizer/Scenes/EditorScene/Logs.cs`: `Dialog opened|closed: <id>` (every modal, by the
 id of its markup root, e.g. `track-type-dialog`, `file-dialog`), `Track added|opened|closed|
-selected|removed|converted`, `Note added`, `Item added`, `Clip placed`, `Pasted`, `Deleted`,
+selected|removed|converted`, `Note added`, `Item added`, `Clip placed`, `Clip trimmed`, `Pasted`, `Deleted`,
 `Undo`, `Redo`, `Tool:`, `Project loaded|saved`, `Imported`, `Exported`, and
 `Render finished` (the background re-render that backs the "Rendering audio..." status). A
 timeout after an input usually means the input missed - but it can also be a true

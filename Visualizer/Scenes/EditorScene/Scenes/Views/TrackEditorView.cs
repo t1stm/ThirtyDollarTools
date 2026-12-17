@@ -22,7 +22,8 @@ namespace EditorScene.Scenes.Views;
 ///     sizes (thousands of segments/notes) only ever pay for the visible range - and a
 ///     drag never loses its captured element to a rebuild. A beat ruler between the strip
 ///     and the grid labels the running beat number at every beat boundary, highlighting
-///     whichever beat the playhead is currently in.
+///     whichever beat the playhead is currently in. The grid carries on, shaded, past the last
+///     segment: a note put there gives that segment the bars to hold it.
 /// </summary>
 public sealed partial class TrackEditorView : Panel
 {
@@ -57,13 +58,18 @@ public sealed partial class TrackEditorView : Panel
     // There are two: the grid batch paints under every block, the block batch over it.
     //
     // Grid batch: the cut row's band first (every later slot paints over it), the line
-    // work, then the zero-value band over that.
+    // work, the zero-value band over that, then the shade over all of it past the track's end.
     private const int CutRowBgSlot = 0;
     private const int RowLineSlot = CutRowBgSlot + 1;
     private const int StepLineSlot = RowLineSlot + Rows + 1;
     private const int BoundaryLineSlot = StepLineSlot + StepLinePool;
     private const int ZeroRowSlot = BoundaryLineSlot + BoundaryLinePool;
-    private const int GridBatchReserve = ZeroRowSlot + 1;
+    private const int BeyondSlot = ZeroRowSlot + 1;
+    private const int GridBatchReserve = BeyondSlot + 1;
+
+    // How far the grid past the track's end sinks into the background: still there to aim a
+    // note by, plainly not part of the track yet.
+    private const float BeyondShade = 0.5f;
 
     // Block batch: the notes, the automation marks over the bodies they belong to, then
     // the strip/ruler bands over anything a note bleeds above the grid into, then the
@@ -307,6 +313,9 @@ public sealed partial class TrackEditorView : Panel
     internal IReadOnlyList<AutomationPath.MarkerHandle> KeyframeHandles => _automationPath.Handles;
     internal IReadOnlyList<NoteBlock> NoteBlocks => _noteBlocks;
     internal Vector4 ResizeHandleBand => _handleBand;
+
+    /// <summary>Test seam: the shade over the grid past the track's end, in absolute px.</summary>
+    internal Vector4 BeyondRect => _lineBatch.RectOf(BeyondSlot);
     internal IReadOnlyList<KeyframeBlock> KeyframeBlocks => _keyframeBlocks;
     internal IReadOnlyList<LabelBatch.Slot> BeatLabels => _labelBatch.Range(BeatLabelSlot, BeatLabelPool);
     internal IReadOnlyList<LabelBatch.Slot> GutterLabels => _labelBatch.Range(GutterLabelSlot, Rows);
@@ -513,7 +522,7 @@ public sealed partial class TrackEditorView : Panel
         InvalidateLayout();
     }
 
-    /// <summary>Maps an absolute x to (segment, local step); null outside the track's grid.</summary>
+    /// <inheritdoc cref="TrackEditorGeometry.StepAt" />
     private (TrackSegment? segment, int step) StepAt(float absX, bool clamp)
     {
         return _geometry.StepAt(_state.OpenedTrack, absX - Computed.AbsoluteX, clamp);

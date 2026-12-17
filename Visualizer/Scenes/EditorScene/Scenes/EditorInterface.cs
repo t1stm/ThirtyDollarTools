@@ -566,15 +566,11 @@ public partial class EditorInterface
     {
         if (State.OpenedTrack is not { } track) return null;
         var bpm = State.Project.RootTiming.BPM;
-        var duration = track.DurationMinutes();
 
         foreach (var placement in State.Project.Placements)
-        {
-            if (placement.Track != track) continue;
-            var localMinutes = (Playback.PlayheadQuarters - placement.StartQuarterNotes) / bpm;
-            if (localMinutes < 0 || localMinutes >= duration) continue;
-            return localMinutes;
-        }
+            if (placement.Track == track &&
+                placement.PatternMinutesAt(Playback.PlayheadQuarters, bpm) is { } localMinutes)
+                return localMinutes;
 
         return null;
     }

@@ -12,8 +12,8 @@ namespace EditorScene.Scenes.Views;
 /// <summary>
 ///     The FL-style arrangement grid: channels are horizontal lanes, time runs right in
 ///     quarter notes at the root BPM. Every <see cref="TrackPlacement" /> is a draggable
-///     clip; clicking an empty cell places the selected pattern there; Delete removes
-///     the selected clip; the wheel pans horizontally. Double-clicking a clip fires
+///     clip, cut down to a part of its pattern by dragging either edge; clicking an empty
+///     cell places the selected pattern there; Delete removes the selected clip; the wheel pans horizontally. Double-clicking a clip fires
 ///     <see cref="OnOpenTrack" /> (the future per-track note editor).
 /// </summary>
 public sealed partial class ArrangementView : Panel
@@ -111,10 +111,10 @@ public sealed partial class ArrangementView : Panel
 
     /// <summary>
     ///     The wave clips of the current layout pass, with the rectangle they were just laid
-    ///     out at - reused between frames, since a clip's element carries its geometry as
+    ///     out at and the part of the file they play, as fractions of it - reused between frames, since a clip's element carries its geometry as
     ///     layout values rather than numbers this pass can read back.
     /// </summary>
-    private readonly List<(WaveTrack Track, Vector4 Tile)> _waveClips = [];
+    private readonly List<(WaveTrack Track, Vector4 Tile, double From, double To)> _waveClips = [];
 
     private Vector4i? _inheritedClip;
     private bool _refreshDeferred;
@@ -488,7 +488,8 @@ public sealed partial class ArrangementView : Panel
         foreach (var block in _blocks)
         {
             var placement = block.Placement;
-            var quarters = placement.Track.DurationMinutes() * _state.Project.RootTiming.BPM;
+            var bpm = _state.Project.RootTiming.BPM;
+            var quarters = placement.LengthQuarterNotes(bpm);
             var start = (float)(placement.StartQuarterNotes * PixelsPerQuarter) - _nav.ScrollX;
             // No top clamp: a clip scrolled up past the ruler bleeds to a negative Y, same
             // as a note bleeds past TrackEditorView's grid top, and is masked by the ruler
@@ -507,7 +508,13 @@ public sealed partial class ArrangementView : Panel
             block.Height = LaneHeight - 1;
             block.Tile = new Vector4(start + 2, laneTop + 2, clipWidth - 3, LaneHeight - 3);
             DrawClip(block, absX, absY);
-            if (placement.Track is WaveTrack wave) _waveClips.Add((wave, block.Tile));
+            if (placement.Track is WaveTrack wave && quarters > 0)
+            {
+                var whole = wave.DurationMinutes() * bpm;
+                _waveClips.Add((wave, block.Tile, placement.PatternStart / whole,
+                    (placement.PatternStart + quarters) / whole));
+            }
+
             // Confine the name to its own clip's strip, per slot (see LabelBatch.Set's clip):
             // the batch's ClipRect is one scissor for the whole draw call and can only bound
             // the pool as a group, so a clip zoomed narrower than its name would otherwise
@@ -635,11 +642,12 @@ public sealed partial class ArrangementView : Panel
 
         // Released against the previous pass's own range, not this one's: the range moves
         // when the clip count changes, so "everything past what I wrote" would leave the
-        // tail of a higher range behind, painted, with no clip under it.
+        // tail of a higher range behind, painted, with no clip under it. A slot below this
+        // pass's range is a clip's now - one was just added - and already holds its tile.
         for (var i = 0; i < _tailSlotsUsed; i++)
         {
             var previous = _tailSlotStart + i;
-            if (previous >= start && previous < start + used) continue;
+            if (previous < start + used) continue;
             _lineBatch.Hide(previous);
         }
 
@@ -658,7 +666,7 @@ public sealed partial class ArrangementView : Panel
     {
         if (WavePeaks is null) return;
 
-        foreach (var (track, tile) in _waveClips)
+        foreach (var (track, tile, from, to) in _waveClips)
         {
             if (WavePeaks(track.Path) is not { Length: > 0 } peaks) continue;
             var (clipX, clipY, clipWidth) = (tile.X, tile.Y, tile.Z);
@@ -678,8 +686,8 @@ public sealed partial class ArrangementView : Panel
                 var x = clipX + bar * WaveBarPitch;
                 if (x >= clipX + clipWidth - WaveBarWidth || x > width) break;
 
-                // The clip is the whole file, so its width maps linearly onto the envelope.
-                var bucket = (int)(peaks.Length * ((x - clipX) / clipWidth));
+                // The clip's width maps linearly onto its part of the file's envelope.
+                var bucket = (int)(peaks.Length * (from + (to - from) * ((x - clipX) / clipWidth)));
                 var peak = peaks[Math.Clamp(bucket, 0, peaks.Length - 1)];
 
                 // A bar even where it is silent: the line reads as "the file runs here".
@@ -760,6 +768,7 @@ public sealed partial class ArrangementView : Panel
         // and UIContext's same-element check can never see a double-press.
         _dragging = null;
         _clipDrag = null;
+        _trim = null;
         if (!_refreshDeferred) return;
         _refreshDeferred = false;
         Refresh();

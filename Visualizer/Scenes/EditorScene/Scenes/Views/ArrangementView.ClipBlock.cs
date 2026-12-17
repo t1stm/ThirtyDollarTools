@@ -49,9 +49,32 @@ public partial class ArrangementView
         /// </summary>
         public Vector4 Tile { get; set; }
 
+        /// <summary>
+        ///     Which edge the given absolute x is on: -1 left, +1 right, 0 for the body. The grab
+        ///     zones are a note's: 6 px, or a third of a clip narrower than that leaves room for.
+        /// </summary>
+        public int EdgeAt(float absoluteX)
+        {
+            var zone = Math.Min(6f, Computed.Width / 3f);
+            var local = absoluteX - Computed.AbsoluteX;
+            if (local <= zone) return -1;
+            return local >= Computed.Width - zone ? 1 : 0;
+        }
+
         public override bool HandlePress(float x, float y)
         {
             _view._state.SelectTrack(Placement.Track);
+
+            // An edge press trims under both tools, the way a note's border resizes it: an edge
+            // of a clip already in the selection trims the whole group.
+            if (EdgeAt(x) is var edge and not 0)
+            {
+                if (!_view._state.SelectedPlacements.Contains(Placement))
+                    _view._state.SelectPlacement(Placement);
+                _view._dragging = this;
+                _view.BeginClipTrim(Placement, edge, x);
+                return true;
+            }
 
             if (_view._state.ActiveTool == EditorTool.Select)
             {
@@ -79,8 +102,22 @@ public partial class ArrangementView
 
         public override void HandlePointerDrag(float x, float y)
         {
+            if (_view._trim != null)
+            {
+                _view.UpdateClipTrim(x);
+                return;
+            }
+
             if (_view._state.ActiveTool == EditorTool.Select) return; // no-op: press already applied selection
             _view.UpdateClipDrag(x, y, _grabOffsetQuarters);
+        }
+
+        /// <summary>The edges are only shown by the cursor, like a note's borders.</summary>
+        public override void Update(UIContext uiContext)
+        {
+            base.Update(uiContext);
+            if (_view._dragging == this ? _view._trim != null : IsHovered && EdgeAt(uiContext.PointerX) != 0)
+                uiContext.RequestCursor(CursorType.ResizeX);
         }
 
         public override bool HandleDoublePress(float x, float y)

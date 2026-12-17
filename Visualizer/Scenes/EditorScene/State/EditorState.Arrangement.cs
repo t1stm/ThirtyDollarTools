@@ -97,6 +97,42 @@ public partial class EditorState
         Touch();
     }
 
+    /// <summary>
+    ///     Cuts every given placement down to a part of its pattern together: where it starts on
+    ///     the timeline, and the pattern's stretch it plays from there. One undo entry per
+    ///     gesture, like <see cref="MovePlacements" />.
+    /// </summary>
+    public void TrimPlacements(
+        IReadOnlyList<(TrackPlacement Placement, double Start, double PatternStart, double? PatternEnd)> targets)
+    {
+        var before = targets
+            .Select(target => target.Placement)
+            .Select(clip => (clip, clip.StartQuarterNotes, clip.PatternStart, clip.PatternEnd))
+            .ToArray();
+        if (before.SequenceEqual(targets)) return;
+
+        ApplyTrims(targets);
+
+        _undoHistory.PushOrMergeMove(targets[0].Placement,
+            () => ApplyTrims(before),
+            () => ApplyTrims(targets));
+        Touch();
+        var (placement, start, patternStart, _) = targets[0];
+        Logger.ClipTrimmed(placement.Track.Name, start, patternStart,
+            placement.LengthQuarterNotes(Project.RootTiming.BPM));
+    }
+
+    private static void ApplyTrims(
+        IReadOnlyList<(TrackPlacement Placement, double Start, double PatternStart, double? PatternEnd)> targets)
+    {
+        foreach (var (placement, start, patternStart, patternEnd) in targets)
+        {
+            placement.StartQuarterNotes = start;
+            placement.PatternStart = patternStart;
+            placement.PatternEnd = patternEnd;
+        }
+    }
+
     private static void ApplyPlacements(IReadOnlyList<(TrackPlacement Placement, int Channel, double Start)> targets)
     {
         foreach (var (placement, channel, start) in targets)

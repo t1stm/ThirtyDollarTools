@@ -36,14 +36,12 @@ public partial class TrackEditorView
         var width = Computed.Width;
         var height = Computed.Height;
         var pps = PixelsPerStep;
-        // The grid only spans the track's segments - everything past the last one is
-        // dead space where clicks can't place, so it must not look placeable.
         var contentPx = (track?.Segments.Sum(s => s.StepCount) ?? 0) * pps;
 
         if (track != null && !ReferenceEquals(track, _shownTrack)) _geometry.TrackOpened(contentPx);
         _shownTrack = track;
         _geometry.SetViewport(width, height);
-        _geometry.RevealEnd(contentPx);
+        _geometry.RevealEnd();
         _geometry.ClampScroll();
 
         // Auto-scroll (following the playhead) mutates _geometry.ScrollX live - run it
@@ -59,7 +57,9 @@ public partial class TrackEditorView
         var visibleStart = scrollX;
         var visibleEnd = scrollX + Math.Max(0, width - GutterWidth);
 
-        var gridWidth = Math.Clamp(contentPx - scrollX, 0, Math.Max(0, width - GutterWidth));
+        // The grid runs on past the last segment, since a note can be placed there; a track with
+        // no steps at all has nothing to place on.
+        var gridWidth = contentPx > 0 ? Math.Max(0, width - GutterWidth) : 0;
 
         var absX = Computed.AbsoluteX;
         var absY = Computed.AbsoluteY;
@@ -209,6 +209,29 @@ public partial class TrackEditorView
             }
         }
 
+        var beyondX = Math.Max(GutterWidth, GutterWidth + contentPx - scrollX);
+        if (track?.Segments.LastOrDefault(segment => segment.StepCount > 0) is { } last && beyondX < width)
+        {
+            // Past the end: the last segment's lines carried on, its end marked like a boundary.
+            var start = contentPx - last.StepCount * pps;
+            for (var step = Math.Max(last.StepCount, (int)Math.Floor((visibleStart - start) / pps));
+                 start + step * pps <= visibleEnd && stepLine < StepLinePool;
+                 step++)
+            {
+                var color = step == last.StepCount ? BoundaryColor
+                    : step % last.StepsPerBeat == 0 ? BeatLineColor : StepLineColor;
+                _lineBatch.Set(StepLineSlot + stepLine++, absX + GutterWidth + start + step * pps - scrollX,
+                    absY + GridTop, 1, height - GridTop, color);
+            }
+
+            _lineBatch.Set(BeyondSlot, absX + beyondX + 1, absY + GridTop, width - beyondX - 1, height - GridTop,
+                GridColor with { W = BeyondShade });
+        }
+        else
+        {
+            _lineBatch.Hide(BeyondSlot);
+        }
+
         // A released block gives up both its hit box and its slots - only up to the last
         // layout's high-water mark, past which nothing was placed to release.
         for (var i = noteBlock; i < _noteBlocksPlaced; i++)
@@ -292,13 +315,10 @@ public partial class TrackEditorView
         if (track == null || PlayheadQuarters <= double.NegativeInfinity) return;
 
         var bpm = _state.Project.RootTiming.BPM;
-        var duration = track.DurationMinutes();
         foreach (var placement in _state.Project.Placements)
         {
             if (placement.Track != track) continue;
-
-            var localMinutes = (PlayheadQuarters - placement.StartQuarterNotes) / bpm;
-            if (localMinutes < 0 || localMinutes >= duration) continue;
+            if (placement.PatternMinutesAt(PlayheadQuarters, bpm) is not { } localMinutes) continue;
 
             if (_state.IsCurrentlyPlayingAudio && FollowPlayhead)
             {
@@ -437,14 +457,10 @@ public partial class TrackEditorView
             _blockBatch.Hide(block.BatchSlot + 1);
     }
 
-    /// <summary>
-    ///     A note's drawn length in grid steps: its automation's end, or one step when it has
-    ///     none. Never shorter than a step, so a stub automation still shows a note.
-    /// </summary>
-    private float NoteSteps(ProjectTrack track, TrackSegment segment, Note note)
+    /// <summary>A note's drawn length in grid steps - see <see cref="Note.LengthSteps" />.</summary>
+    private static float NoteSteps(ProjectTrack track, TrackSegment segment, Note note)
     {
-        if (note.Automation is not { End: > 0 } automation) return 1;
-        return Math.Max(1, automation.EndSteps(segment.StepMinutes(track.Timing.BPM)));
+        return note.LengthSteps(segment.StepMinutes(track.Timing.BPM));
     }
 
     /// <summary>

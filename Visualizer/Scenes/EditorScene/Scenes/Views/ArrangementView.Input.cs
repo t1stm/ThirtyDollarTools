@@ -22,6 +22,19 @@ public partial class ArrangementView
 
     private (int Channel, double Start) _clipDragAnchor;
 
+    // An edge drag: which edge (-1 left, +1 right), where it was and where it was grabbed, and
+    // every selected clip as it was at press. Null while none is running.
+    private (int Edge, double Anchor, double Press, List<TrimEntry> Clips)? _trim;
+
+    /// <summary>One clip of an edge drag, as the press found it; lengths and positions in quarter notes.</summary>
+    private readonly record struct TrimEntry(
+        TrackPlacement Placement,
+        double Start,
+        double PatternStart,
+        double? PatternEnd,
+        double Length,
+        double PatternLength);
+
     /// <summary>Continuous, unsnapped quarter-note position - the marquee's counterpart to <see cref="GridPosition" />.</summary>
     private double UnsnappedQuartersAt(float localX)
     {
@@ -71,8 +84,7 @@ public partial class ArrangementView
         var contained = new List<TrackPlacement>();
         foreach (var placement in _state.Project.Placements)
         {
-            var quarters = placement.Track.DurationMinutes() * _state.Project.RootTiming.BPM;
-            var end = placement.StartQuarterNotes + quarters;
+            var end = placement.StartQuarterNotes + placement.LengthQuarterNotes(_state.Project.RootTiming.BPM);
             if (end <= minQ || placement.StartQuarterNotes >= maxQ) continue;
 
             // The lane is a whole rendered row (Channel .. Channel+1), not a point, so
@@ -185,6 +197,57 @@ public partial class ArrangementView
             .. entries.Select(e => (e.Placement,
                 Math.Clamp(e.Channel + channelDelta, 0, maxChannel),
                 Math.Max(0, e.Start + startDelta)))
+        ]);
+        InvalidateLayout();
+    }
+
+    /// <summary>Starts dragging an edge of <paramref name="grabbed" />, and the same edge of every other selected clip.</summary>
+    private void BeginClipTrim(TrackPlacement grabbed, int edge, float x)
+    {
+        _state.BeginGesture();
+        var bpm = _state.Project.RootTiming.BPM;
+        var anchor = grabbed.StartQuarterNotes + (edge > 0 ? grabbed.LengthQuarterNotes(bpm) : 0);
+        _trim = (edge, anchor, UnsnappedQuartersAt(x - Computed.AbsoluteX),
+        [
+            .. _state.SelectedPlacements.Select(placement => new TrimEntry(placement, placement.StartQuarterNotes,
+                placement.PatternStart, placement.PatternEnd, placement.LengthQuarterNotes(bpm),
+                placement.Track.DurationMinutes() * bpm))
+        ]);
+    }
+
+    /// <summary>
+    ///     One frame of an edge drag. The left edge cuts into the pattern's start and moves the
+    ///     clip's own along with it, so what is left keeps its place on the timeline; the right
+    ///     one cuts the end. Neither reaches past the pattern itself, and a clip keeps at least
+    ///     one snap of it. Dragged all the way back out, the right edge is the pattern's end
+    ///     again rather than a cut that happens to sit there, and follows it from then on.
+    /// </summary>
+    private void UpdateClipTrim(float x)
+    {
+        if (_trim is not var (edge, anchor, press, clips)) return;
+
+        // The edge lands on the grid, or back where it was when that is closer: one that was
+        // never on the grid - a 7/8 pattern's end - must not jump there on a mere click.
+        var target = anchor + UnsnappedQuartersAt(x - Computed.AbsoluteX) - press;
+        var snapped = Math.Round(target / SnapQuarterNotes) * SnapQuarterNotes;
+        var delta = Math.Abs(target - anchor) < Math.Abs(target - snapped) ? 0 : snapped - anchor;
+
+        _state.TrimPlacements([
+            .. clips.Select(clip =>
+            {
+                var (start, from, to) = (clip.Start, clip.PatternStart, clip.PatternEnd);
+                var shortest = Math.Min(SnapQuarterNotes, clip.Length);
+                if (delta == 0) return (clip.Placement, start, from, to);
+
+                if (edge < 0)
+                {
+                    var moved = Math.Clamp(delta, -Math.Min(start, from), clip.Length - shortest);
+                    return (clip.Placement, start + moved, from + moved, to);
+                }
+
+                var end = Math.Max(from + clip.Length + delta, from + shortest);
+                return (clip.Placement, start, from, end < clip.PatternLength - 1e-9 ? end : (double?)null);
+            })
         ]);
         InvalidateLayout();
     }

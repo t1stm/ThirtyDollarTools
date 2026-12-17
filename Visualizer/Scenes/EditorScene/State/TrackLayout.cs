@@ -30,6 +30,7 @@ internal sealed class TrackLayout
         {
             _starts.TryAdd(_segments[i], offset);
             offset += _segments[i].StepCount;
+            if (_segments[i].StepCount > 0) Last = _segments[i];
             _ends[i] = offset;
         }
 
@@ -38,6 +39,12 @@ internal sealed class TrackLayout
 
     /// <summary>Every segment's steps together: the track's length on the grid.</summary>
     public int TotalSteps { get; }
+
+    /// <summary>
+    ///     The last segment that has any steps - the one the grid past the track's end belongs
+    ///     to, and that grows to take a note placed there. Null when no segment has any.
+    /// </summary>
+    public TrackSegment? Last { get; }
 
     /// <inheritdoc cref="ProjectTrack.GlobalStepOf(TrackSegment, int)" />
     public int GlobalStepOf(TrackSegment segment, int localStep)
@@ -60,6 +67,16 @@ internal sealed class TrackLayout
 
         if (first == _ends.Length) return null;
         return (_segments[first], globalStep - (first == 0 ? 0 : _ends[first - 1]));
+    }
+
+    /// <summary>
+    ///     <see cref="SegmentAt" />, carried on past the track's end in the <see cref="Last" />
+    ///     segment's steps. Null only when the track has no steps at all.
+    /// </summary>
+    public (TrackSegment Segment, int LocalStep)? SegmentAtOrPast(int globalStep)
+    {
+        if (SegmentAt(globalStep) is { } inside) return inside;
+        return Last is { } last ? (last, globalStep - _starts[last]) : null;
     }
 
     /// <summary>The segment holding the note, or null when none of them does.</summary>

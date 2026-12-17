@@ -166,7 +166,8 @@ public partial class TrackEditorView
             {
                 var segment = layout.SegmentOf(note);
                 var globalStep = segment != null ? layout.GlobalStepOf(segment, note.Step) : note.Step;
-                return new GroupDragEntry(note, globalStep, note.Value);
+                var steps = segment != null ? NoteSteps(track, segment, note) : 1;
+                return new GroupDragEntry(note, globalStep, note.Value, steps);
             })
         ];
     }
@@ -228,8 +229,10 @@ public partial class TrackEditorView
         _state.BeginGesture();
 
         var layout = new TrackLayout(track);
-        var (_, pressStep) = StepAt(pressX, true);
-        _groupDragAnchorStartStep = layout.GlobalStepOf(block.Segment, pressStep);
+        // The segment under the pointer, not the note's own: a long note's right border can sit
+        // in a later one.
+        var (pressSegment, pressStep) = StepAt(pressX, true);
+        _groupDragAnchorStartStep = layout.GlobalStepOf(pressSegment ?? block.Segment, pressStep);
         _groupDragLastStep = _groupDragAnchorStartStep;
 
         _groupDrag =
@@ -247,9 +250,9 @@ public partial class TrackEditorView
     /// <summary>
     ///     One frame of a border drag. The right border sets the length; the left one moves
     ///     the note and grows the length by as much, so its end stays put. Both are floored
-    ///     at one step and clamped to the track's own length, and a note with no automation
-    ///     gets one the moment it is dragged - a cutting sustain with no gap, so it holds for
-    ///     its whole length until a gap is typed into the inspector.
+    ///     at one step, the track grows to hold a length pulled past its end, and a note with no
+    ///     automation gets one the moment it is dragged - a cutting sustain with no gap, so it
+    ///     holds for its whole length until a gap is typed into the inspector.
     /// </summary>
     private void UpdateResizeDrag(float x)
     {
@@ -259,10 +262,10 @@ public partial class TrackEditorView
         if (segment == null) return;
 
         var layout = new TrackLayout(track);
-        var totalSteps = layout.TotalSteps;
         var newAnchorGlobalStep = layout.GlobalStepOf(segment, step);
         var stepDelta = newAnchorGlobalStep - _groupDragAnchorStartStep;
 
+        var reach = 0d;
         var targets = new List<(Note Note, TrackSegment Segment, int Step, double Value, float? End)>(entries.Count);
         foreach (var entry in entries)
         {
@@ -270,7 +273,8 @@ public partial class TrackEditorView
             var end = entry.StartSteps;
             if (_resizeEdge > 0)
             {
-                end = Math.Clamp(end + stepDelta, 1, Math.Max(1, totalSteps - globalStep));
+                end = Math.Max(1, end + stepDelta);
+                if (stepDelta > 0) reach = Math.Max(reach, globalStep + end);
             }
             else
             {
@@ -281,11 +285,11 @@ public partial class TrackEditorView
                 globalStep = moved;
             }
 
-            if (layout.SegmentAt(globalStep) is not { } mapped) continue;
+            if (layout.SegmentAtOrPast(globalStep) is not { } mapped) continue;
             targets.Add((entry.Note, mapped.Segment, mapped.LocalStep, entry.Note.Value, end));
         }
 
-        _state.MoveSelectedNotes(track, targets);
+        _state.MoveSelectedNotes(track, targets, reach);
 
         foreach (var target in targets)
             if (target.Note == _dragging?.Note)
@@ -308,9 +312,10 @@ public partial class TrackEditorView
     /// <summary>
     ///     Applies the anchor's per-frame delta (from its own drag start) to every
     ///     selected note's own start, so the whole group moves together; a group of one
-    ///     reduces to a plain single-note drag. Steps/values are clamped into the track's
-    ///     valid range per note (matching FL: notes at the edge just stop there, which can
-    ///     compress the group's relative spacing at the boundary).
+    ///     reduces to a plain single-note drag. Steps/values are clamped at the track's start
+    ///     and the value range per note (matching FL: notes at the edge just stop there, which
+    ///     can compress the group's relative spacing at the boundary). The other way there is no
+    ///     edge: the track grows to hold whatever is carried past its end.
     /// </summary>
     internal void UpdateGroupDrag(float x, float y)
     {
@@ -325,20 +330,22 @@ public partial class TrackEditorView
         var stepDelta = newAnchorGlobalStep - _groupDragAnchorStartStep;
         var valueDelta = value - _groupDragAnchorStartValue;
 
-        var maxGlobalStep = Math.Max(0, layout.TotalSteps - 1);
+        var reach = 0d;
         var targets = new List<(Note Note, TrackSegment Segment, int Step, double Value, float? End)>(entries.Count);
         foreach (var entry in entries)
         {
-            var targetGlobalStep = Math.Clamp(entry.StartGlobalStep + stepDelta, 0, maxGlobalStep);
+            var targetGlobalStep = Math.Max(0, entry.StartGlobalStep + stepDelta);
             // A cut note's Value is unused (it renders in the fixed pinned row regardless),
             // so clamping it along with everything else is harmless - no special case needed.
             var targetValue = Math.Clamp(entry.StartValue + valueDelta, -MaxValue, MaxValue);
-            if (layout.SegmentAt(targetGlobalStep) is not { } mapped) continue;
+            if (layout.SegmentAtOrPast(targetGlobalStep) is not { } mapped) continue;
+            // Only a drag to the right asks for room - see NudgeNotes.
+            if (stepDelta > 0) reach = Math.Max(reach, targetGlobalStep + entry.StartSteps);
 
             targets.Add((entry.Note, mapped.Segment, mapped.LocalStep, targetValue, entry.Note.Automation?.End));
         }
 
-        _state.MoveSelectedNotes(track, targets);
+        _state.MoveSelectedNotes(track, targets, reach);
 
         // The pinned block's own Segment must track its note across a boundary crossing.
         foreach (var target in targets)
@@ -359,6 +366,5 @@ public partial class TrackEditorView
     // once at press. Each drag frame re-derives the anchor's (pressed note's) delta
     // from its own start and applies that same delta to every entry - this is what
     // makes dragging one note of a multi-selection move the whole group together.
-    private readonly record struct GroupDragEntry(Note Note, int StartGlobalStep, double StartValue,
-        float StartSteps = 1);
+    private readonly record struct GroupDragEntry(Note Note, int StartGlobalStep, double StartValue, float StartSteps);
 }

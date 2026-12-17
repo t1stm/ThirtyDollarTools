@@ -46,6 +46,16 @@ public class WavePlaybackTests
     }
 
     [Fact]
+    public void ATrimmedClip_PlaysItsPartOfTheFile()
+    {
+        // Beats 2 to 6 of the file, from beat 8 of the arrangement: 1 s to 3 s of it, from 4.2 s in.
+        Assert.Null(WavePlayback.FilePosition(4.1, 8, Bpm, 30, 2, 6));
+        Assert.Equal(1, WavePlayback.FilePosition(4.2, 8, Bpm, 30, 2, 6)!.Value, 9);
+        Assert.Equal(2.5, WavePlayback.FilePosition(5.7, 8, Bpm, 30, 2, 6)!.Value, 9);
+        Assert.Null(WavePlayback.FilePosition(6.3, 8, Bpm, 30, 2, 6));
+    }
+
+    [Fact]
     public void NothingToPlay_IsSilentRatherThanThrowing()
     {
         // A clip whose file is missing keeps its saved length; one that never had a length,

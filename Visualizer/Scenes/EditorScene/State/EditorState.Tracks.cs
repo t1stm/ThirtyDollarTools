@@ -226,7 +226,8 @@ public partial class EditorState
         Project.RemoveTrack(track);
         Project.AddTrack(converted, index);
         var newPlacements = oldPlacements
-            .Select(placement => Project.Place(converted, placement.Channel, placement.StartQuarterNotes))
+            .Select(placement => Project.Place(converted, placement.Channel, placement.StartQuarterNotes,
+                placement.PatternStart, placement.PatternEnd))
             .ToArray();
 
         Retarget(track, converted, oldPlacements);

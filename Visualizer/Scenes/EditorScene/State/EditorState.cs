@@ -235,6 +235,7 @@ public partial class EditorState
     public void BeginGesture()
     {
         _undoHistory.BeginGesture();
+        _growth = null;
     }
 
     public void Undo()

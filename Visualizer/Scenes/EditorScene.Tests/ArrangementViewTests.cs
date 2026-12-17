@@ -56,20 +56,20 @@ public class ArrangementViewTests
         view.Layout();
 
         // ppq 24, lane height 44, ruler 18: the clip spans x 96..192 on lane 1 (y 62..106).
-        Press(ctx, view, 100, 78);
+        Press(ctx, view, 110, 78);
         Assert.Same(placement, state.SelectedPlacement);
         Assert.Same(track, state.SelectedTrack);
 
-        // One beat right, one lane down; the 4 px grab offset must not shift the snap.
-        Drag(ctx, view, 124, 122);
+        // One beat right, one lane down; the grab offset must not shift the snap.
+        Drag(ctx, view, 134, 122);
         Assert.Equal(5, placement.StartQuarterNotes);
         Assert.Equal(2, placement.Channel);
 
-        Release(ctx, view, 124, 122);
+        Release(ctx, view, 134, 122);
         view.Update(ctx); // drag-end housekeeping (deferred rebuild)
 
         // The clip is still draggable after the rebuild: its block was recreated.
-        Press(ctx, view, 100 + 24, 78 + 44);
+        Press(ctx, view, 110 + 24, 78 + 44);
         Assert.Same(placement, state.SelectedPlacement);
     }
 
@@ -84,14 +84,14 @@ public class ArrangementViewTests
 
         // The press lands on a (see PressOnAClip_..); b moves by the same delta, keeping
         // the two lanes and the four quarter notes between them.
-        Press(ctx, view, 100, 78);
-        Drag(ctx, view, 124, 122); // one beat right, one lane down
+        Press(ctx, view, 110, 78);
+        Drag(ctx, view, 134, 122); // one beat right, one lane down
 
         Assert.Equal([a, b], state.SelectedPlacements); // the press kept the selection
         Assert.Equal((2, 5d), (a.Channel, a.StartQuarterNotes));
         Assert.Equal((4, 9d), (b.Channel, b.StartQuarterNotes));
 
-        Release(ctx, view, 124, 122);
+        Release(ctx, view, 134, 122);
         view.Update(ctx);
 
         state.Undo(); // one gesture, one entry - both clips go back
@@ -108,12 +108,181 @@ public class ArrangementViewTests
         state.SetPlacementSelection([selected]);
         view.Layout();
 
-        Press(ctx, view, 100, 78); // onto `pressed`, which is not in the selection
+        Press(ctx, view, 110, 78); // onto `pressed`, which is not in the selection
         Assert.Equal([pressed], state.SelectedPlacements);
 
-        Drag(ctx, view, 124, 122);
+        Drag(ctx, view, 134, 122);
         Assert.Equal((2, 5d), (pressed.Channel, pressed.StartQuarterNotes));
         Assert.Equal((3, 8d), (selected.Channel, selected.StartQuarterNotes)); // left alone
+    }
+
+    [Fact]
+    public void DraggingAClipsEdges_CutsItsPattern_KeepingWhatIsLeftInPlace()
+    {
+        var (ctx, state, view) = NewView();
+        var track = state.AddTrack(); // 4 quarter notes
+        var placement = state.PlaceTrack(track, 1, 4);
+        view.Layout();
+
+        // The clip spans x 96..192. Its left edge two beats in: the start follows the cut.
+        Press(ctx, view, 98, 78);
+        Drag(ctx, view, 98 + 24, 78);
+        Drag(ctx, view, 98 + 2 * 24 + 5, 78); // the drag snaps to the beat
+        Release(ctx, view, 98 + 2 * 24 + 5, 78);
+        view.Update(ctx);
+        view.Layout();
+        Assert.Equal((6, 2, null), (placement.StartQuarterNotes, placement.PatternStart, placement.PatternEnd));
+        Assert.Equal((1, placement), (placement.Channel, state.SelectedPlacement));
+
+        // The right one a beat back: the start stays.
+        Press(ctx, view, 190, 78);
+        Drag(ctx, view, 190 - 24, 78);
+        Release(ctx, view, 190 - 24, 78);
+        view.Update(ctx);
+        view.Layout();
+        Assert.Equal((6, 2, 3d), (placement.StartQuarterNotes, placement.PatternStart, placement.PatternEnd));
+        Assert.Equal(1, placement.LengthQuarterNotes(state.Project.RootTiming.BPM));
+        Assert.Equal(24 - 3, view.TileOf(view.Blocks[0]).Z);
+
+        // Each drag is one undo entry.
+        state.Undo();
+        Assert.Null(placement.PatternEnd);
+        state.Undo();
+        Assert.Equal((4, 0), (placement.StartQuarterNotes, placement.PatternStart));
+    }
+
+    [Fact]
+    public void AClipsEdges_StopAtThePattern_AndLeaveABeatOfIt()
+    {
+        var (ctx, state, view) = NewView();
+        var track = state.AddTrack();
+        var placement = state.PlaceTrack(track, 1, 4);
+        state.TrimPlacements([(placement, 5, 1, 3)]); // x 120..168
+        view.Layout();
+
+        Press(ctx, view, 121, 78);
+        Drag(ctx, view, 400, 78); // past the other edge
+        Assert.Equal((6, 2, 3d), (placement.StartQuarterNotes, placement.PatternStart, placement.PatternEnd));
+        Drag(ctx, view, 0, 78); // and out past the pattern's start
+        Assert.Equal((4, 0, 3d), (placement.StartQuarterNotes, placement.PatternStart, placement.PatternEnd));
+        Release(ctx, view, 0, 78);
+        view.Update(ctx);
+        view.Layout();
+
+        Press(ctx, view, 167, 78);
+        Drag(ctx, view, 0, 78);
+        Assert.Equal(1, placement.PatternEnd);
+        Drag(ctx, view, 700, 78);
+        Assert.Null(placement.PatternEnd); // the pattern's own end again, so it follows the pattern
+        Release(ctx, view, 700, 78);
+        track.Segments[0].Bars = 2;
+        Assert.Equal(8, placement.LengthQuarterNotes(state.Project.RootTiming.BPM));
+    }
+
+    [Fact]
+    public void ClickingAnEdgeThatIsOffTheGrid_LeavesItThere()
+    {
+        var (ctx, state, view) = NewView();
+        var track = state.AddTrack();
+        (track.Segments[0].Numerator, track.Segments[0].Denominator) = (7, 8); // 3.5 quarter notes
+        var placement = state.PlaceTrack(track, 1, 4); // x 96..180
+        state.TrimPlacements([(placement, 4, 0, 3.25)]); // ..174
+        view.Layout();
+        state.SaveProject();
+
+        Click(ctx, view, 172, 78);
+        Assert.Equal(3.25, placement.PatternEnd);
+        Assert.False(state.Dirty);
+
+        Press(ctx, view, 172, 78);
+        Drag(ctx, view, 172 - 8, 78);
+        Assert.Equal(3, placement.PatternEnd); // a drag does take it to the beat
+    }
+
+    [Fact]
+    public void TrimmingOneOfSeveralSelectedClips_TrimsTheWholeSelection()
+    {
+        var (ctx, state, view) = NewView();
+        var track = state.AddTrack();
+        var a = state.PlaceTrack(track, 1, 4);
+        var b = state.PlaceTrack(track, 3, 8);
+        state.SetPlacementSelection([a, b]);
+        view.Layout();
+        state.ActiveTool = EditorTool.Select; // an edge trims under either tool
+
+        Press(ctx, view, 190, 78);
+        Drag(ctx, view, 190 - 24, 78);
+        Release(ctx, view, 190 - 24, 78);
+
+        Assert.Equal((3d, 3d), (a.PatternEnd, b.PatternEnd));
+        state.Undo();
+        Assert.Equal((null, null), (a.PatternEnd, b.PatternEnd));
+    }
+
+    [Fact]
+    public void ATrimmedClipsMiniature_ShowsThePartItPlays()
+    {
+        var (_, state, view) = NewView();
+        var track = state.AddTrack();
+        var boom = state.AddInstrument("boom");
+        state.AddNote(track.Segments[0], 0, boom, 0); // cut off whole
+        state.AddNote(track.Segments[0], 2, boom, 5).Automation = new AudioKeyframeManager { End = 4 }; // steps 2..6
+        state.AddNote(track.Segments[0], 8, boom, 9); // beat 2
+        var placement = state.PlaceTrack(track, 0, 1);
+        state.TrimPlacements([(placement, 1, 1, null)]);
+        view.Layout();
+
+        var tile = view.TileOf(view.Blocks[0]);
+        var marks = view.MiniatureMarks.Select(mark => mark.Rect).ToArray();
+        Assert.Equal([tile.X, tile.X + 24], marks.Select(mark => mark.X));
+        Assert.Equal(2 * 6 - 1, marks[0].Z); // the two steps of the held note left inside
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AClipAddedNextToOnesWithNotes_IsWhole_OnItsFirstLayout(bool trimmed)
+    {
+        var (_, state, view) = NewView();
+        var track = state.AddTrack();
+        var boom = state.AddInstrument("boom");
+        for (var step = 0; step < 16; step++) state.AddNote(track.Segments[0], step, boom, step);
+        var first = state.PlaceTrack(track, 0, 0);
+        if (trimmed) state.TrimPlacements([(first, 1, 1, null)]);
+        view.Layout(); // its notes now sit in the slots the next clip is about to take
+
+        state.SelectPlacement(first);
+        state.CopySelection();
+        state.Paste();
+        view.Layout(); // once: nothing lays the view out again until the pointer moves
+
+        var added = view.Blocks[1];
+        Assert.Equal(1, view.FillOf(added).W);
+        Assert.Equal(1, view.BodyOf(added).W);
+        Assert.Equal(1, view.RingOf(added).Color.W);
+        Assert.NotEqual(0, view.BatchColorAt(added.BatchSlot - 1).W); // the shadow
+    }
+
+    [Fact]
+    public void AClipsEdges_AskForTheHorizontalResizeCursor()
+    {
+        var (ctx, state, view) = NewView();
+        state.PlaceTrack(state.AddTrack(), 1, 4);
+        view.Layout();
+
+        Assert.Equal(CursorType.ResizeX, CursorAt(98));
+        Assert.Equal(CursorType.Pointer, CursorAt(140));
+        Assert.Equal(CursorType.ResizeX, CursorAt(190));
+        return;
+
+        CursorType? CursorAt(float x)
+        {
+            CursorType? cursor = null;
+            ctx.RequestCursor = type => cursor = type;
+            ctx.UpdatePointer(view, x, 78, false, false, false, Vector2.Zero);
+            view.Update(ctx);
+            return cursor;
+        }
     }
 
     [Fact]
@@ -125,8 +294,8 @@ public class ArrangementViewTests
         state.SetPlacementSelection([a, b]);
         view.Layout();
 
-        Press(ctx, view, 100, 78);
-        Drag(ctx, view, 100 - 8 * 24, 78); // eight beats left: a would land at -4
+        Press(ctx, view, 110, 78);
+        Drag(ctx, view, 110 - 8 * 24, 78); // eight beats left: a would land at -4
 
         // The anchor stops at the timeline start (GridPosition floors it there), so the
         // whole group shifts by what the anchor could actually travel and keeps its shape
@@ -583,9 +752,9 @@ public class ArrangementViewTests
         view.Layout();
         state.ActiveTool = EditorTool.Select;
 
-        Press(ctx, view, 100, 78); // the clip's cell (see PressOnAClip_..)
-        Drag(ctx, view, 124, 122); // would move it under the Draw tool
-        Release(ctx, view, 124, 122);
+        Press(ctx, view, 110, 78); // the clip's cell (see PressOnAClip_..)
+        Drag(ctx, view, 134, 122); // would move it under the Draw tool
+        Release(ctx, view, 134, 122);
 
         Assert.Equal([placement], state.SelectedPlacements);
         Assert.Equal(4, placement.StartQuarterNotes); // never moved
@@ -604,10 +773,10 @@ public class ArrangementViewTests
         state.SetPlacementSelection([a]);
         view.WheelZooms = true; // Ctrl held
 
-        Click(ctx, view, 100, 78); // `a` again: already selected, append is a no-op, not a toggle
+        Click(ctx, view, 110, 78); // `a` again: already selected, append is a no-op, not a toggle
         Assert.Equal([a], state.SelectedPlacements);
 
-        Click(ctx, view, (float)(20 * 24) + 4, 18 + 2 * 44 + 5); // `b`'s cell
+        Click(ctx, view, (float)(20 * 24) + 14, 18 + 2 * 44 + 5); // `b`'s cell
         Assert.Equal([a, b], state.SelectedPlacements);
     }
 

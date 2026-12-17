@@ -86,7 +86,8 @@ internal sealed class HintBarController
 
     private static string GridLegend =>
         "Double-click a track to open it, right-click for options  •  " +
-        $"Drag a note's border for length, a keyframe marker to shape it ({Keybinds.PrimaryName}+drag: all)  •  " +
+        "Drag a clip's edge to trim it, a note's border for length, " +
+        $"a keyframe marker to shape it ({Keybinds.PrimaryName}+drag: all)  •  " +
         $"{Keybinds.Get(Bind.EditorCopy)}/{Keybinds.Get(Bind.EditorPaste)}/{Keybinds.Get(Bind.EditorCut)} " +
         $"copy/paste/cut, {Keybinds.Get(Bind.EditorSelectAll)} select all  •  " +
         $"Middle-drag to pan ({Keybinds.PrimaryName}+: row height), {Keybinds.PrimaryName}+scroll to zoom, " +

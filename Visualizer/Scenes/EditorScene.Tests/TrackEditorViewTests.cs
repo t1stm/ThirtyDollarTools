@@ -85,6 +85,124 @@ public class TrackEditorViewTests
     }
 
     [Fact]
+    public void PlacingPastTheTracksEnd_GivesItTheBarsToHoldTheNote()
+    {
+        var (ctx, state, view, track) = NewView();
+        state.ActiveInstrument = MakeInstrument(state, "boom");
+        var segment = track.Segments[0]; // one 16-step bar, ending at x 300
+
+        // Nothing grows until the note is placed; the grid past the end is there, but shaded.
+        Assert.Equal((301, 800 - 301), (view.BeyondRect.X, view.BeyondRect.Z));
+
+        Press(ctx, view, 44 + 35 * 16 + 8, 214.5f); // step 35, in the third bar
+        Assert.Equal((35, 3), (Assert.Single(segment.Notes).Step, segment.Bars));
+        Drag(ctx, view, 44 + 36 * 16 + 8, 214.5f); // and the sweep paints on from there
+        Release(ctx, view, 44 + 36 * 16 + 8, 214.5f);
+        view.Layout();
+        Assert.Equal(2, segment.Notes.Count);
+        Assert.Equal(0, view.BeyondRect.Z); // 48 steps reach x 812: no end in view
+
+        state.Undo();
+        Assert.Equal(3, segment.Bars);
+        state.Undo();
+        Assert.Equal(1, segment.Bars);
+        Assert.Empty(segment.Notes);
+        state.Redo();
+        Assert.Equal((1, 3), (segment.Notes.Count, segment.Bars));
+    }
+
+    [Fact]
+    public void PlacingPastTheEnd_GrowsTheLastSegment_InItsOwnBars()
+    {
+        var (ctx, state, view, track) = NewView();
+        state.ActiveInstrument = MakeInstrument(state, "boom");
+        var last = state.AddSegment(track);
+        (last.Numerator, last.StepsPerBeat) = (3, 2); // 6 steps a bar: the track ends at step 22
+        view.Layout();
+
+        Click(ctx, view, 44 + 30 * 16 + 8, view.Geometry.CutRowTop + 5); // the cut row as well
+
+        var cut = Assert.Single(last.Notes);
+        Assert.Equal((true, 14), (cut.IsCut, cut.Step));
+        Assert.Equal((1, 3), (track.Segments[0].Bars, last.Bars));
+    }
+
+    [Fact]
+    public void DraggingPastTheEnd_GrowsTheTrack_AndGivesItBackOnTheWayHome()
+    {
+        var (ctx, state, view, track) = NewView();
+        var segment = track.Segments[0];
+        var note = state.AddNote(segment, 10, MakeInstrument(state, "boom"), 0);
+        view.Layout();
+
+        Press(ctx, view, 44 + 10 * 16 + 8, 214.5f);
+        Drag(ctx, view, 44 + 12 * 16 + 8, 214.5f);
+        Drag(ctx, view, 44 + 40 * 16 + 8, 214.5f);
+        Assert.Equal((40, 3), (note.Step, segment.Bars));
+        Drag(ctx, view, 44 + 20 * 16 + 8, 206.5f);
+        Assert.Equal((20, 1d, 2), (note.Step, note.Value, segment.Bars));
+        Drag(ctx, view, 44 + 8 * 16 + 8, 214.5f);
+        Assert.Equal((8, 1), (note.Step, segment.Bars));
+        Drag(ctx, view, 44 + 20 * 16 + 8, 214.5f);
+        Release(ctx, view, 44 + 20 * 16 + 8, 214.5f);
+
+        state.Undo(); // one gesture, one entry, the bars along with the note
+        Assert.Equal((10, 1), (note.Step, segment.Bars));
+        state.Redo();
+        Assert.Equal((20, 2), (note.Step, segment.Bars));
+    }
+
+    [Fact]
+    public void PullingANotesBorderPastTheEnd_GrowsTheTrackToItsEnd()
+    {
+        var (ctx, state, view, track) = NewView();
+        var segment = track.Segments[0];
+        var note = state.AddNote(segment, 15, MakeInstrument(state, "boom"), 0);
+        view.Layout();
+
+        Press(ctx, view, 44 + 16 * 16 - 2, 214.5f);
+        Drag(ctx, view, 44 + 16 * 16 + 8, 214.5f); // a step longer: into the next bar
+        Release(ctx, view, 44 + 16 * 16 + 8, 214.5f);
+
+        Assert.Equal((15, 2f, 2), (note.Step, note.Automation!.End, segment.Bars));
+        state.Undo();
+        Assert.Null(note.Automation);
+        Assert.Equal(1, segment.Bars);
+    }
+
+    [Fact]
+    public void ClickingTheBorderOfANoteReachingIntoTheNextSegment_LeavesItsLength()
+    {
+        var (ctx, state, view, track) = NewView();
+        state.AddSegment(track);
+        var note = state.AddNote(track.Segments[0], 12, MakeInstrument(state, "boom"), 0);
+        note.Automation = new AudioKeyframeManager { End = 8 }; // steps 12..20, four into the second segment
+        view.Layout();
+
+        Click(ctx, view, 44 + 20 * 16 - 2, 214.5f);
+
+        Assert.Equal(8, note.Automation.End);
+    }
+
+    [Fact]
+    public void TheRuler_SeeksIntoAClipThatPlaysTheSpot()
+    {
+        var (ctx, state, view, track) = NewView();
+        var sought = 0d;
+        view.OnSeekQuarters = quarters => sought = quarters;
+        var first = state.PlaceTrack(track, 0, 0);
+        var second = state.PlaceTrack(track, 0, 20);
+        state.TrimPlacements([(first, 0, 0, 1), (second, 20, 2, null)]);
+        view.PlayheadQuarters = 0; // nearest the first clip, which cuts beat 3 off
+
+        Click(ctx, view, 44 + 12 * 16, 30); // beat 3 of the pattern
+        Assert.Equal(21, sought, 6);
+
+        Click(ctx, view, 44 + 5 * 16, 30); // beat 1.25: neither plays it, the first stops closest to it
+        Assert.Equal(1, sought, 6);
+    }
+
+    [Fact]
     public void ClickingANote_MakesItsInstrumentTheOneThatPaints()
     {
         var (ctx, state, view, track) = NewView();

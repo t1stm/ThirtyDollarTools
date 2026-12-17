@@ -130,7 +130,9 @@ public static class ProjectFile
                 .. project.Placements.Select(placement => new PlacementDto(
                     placement.Track.Id,
                     placement.Channel,
-                    placement.StartQuarterNotes))
+                    placement.StartQuarterNotes,
+                    placement.PatternStart == 0 ? null : placement.PatternStart,
+                    placement.PatternEnd))
             ],
             project.Transpose == 0 ? null : project.Transpose,
             project.AutoResume ? null : false);
@@ -227,7 +229,8 @@ public static class ProjectFile
             var tracks_by_id = project.Tracks.ToDictionary(track => track.Id);
             foreach (var placement in dto.Placements)
                 if (tracks_by_id.TryGetValue(placement.TrackId, out var track))
-                    project.Place(track, placement.Channel, placement.Start);
+                    project.Place(track, placement.Channel, placement.Start,
+                        Math.Max(0, placement.PatternStart ?? 0), placement.PatternEnd);
         }
 
         return project;
@@ -500,7 +503,14 @@ public static class ProjectFile
         }
     }
 
-    private record PlacementDto(int TrackId, int Channel, double Start);
+    private record PlacementDto(
+        int TrackId,
+        int Channel,
+        double Start,
+        // The part of the pattern a trimmed clip plays. Null (missing key) = from the pattern's
+        // start / to its end - files from before the feature stay valid.
+        double? PatternStart = null,
+        double? PatternEnd = null);
 
     private record TrackDto(
         int Id,

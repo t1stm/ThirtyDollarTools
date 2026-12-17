@@ -171,12 +171,22 @@ public class ThirtyDollarProject
         return instrument;
     }
 
-    public TrackPlacement Place(ProjectTrack track, int channel, double startQuarterNotes)
+    /// <param name="track">The pattern the clip plays; it has to be one of this project's.</param>
+    /// <param name="channel">Its arrangement lane.</param>
+    /// <param name="startQuarterNotes">Where it starts on the timeline.</param>
+    /// <param name="patternStart">As <see cref="TrackPlacement.PatternStart" />.</param>
+    /// <param name="patternEnd">As <see cref="TrackPlacement.PatternEnd" />.</param>
+    public TrackPlacement Place(ProjectTrack track, int channel, double startQuarterNotes, double patternStart = 0,
+        double? patternEnd = null)
     {
         if (!_projectTracks.Contains(track))
             throw new ArgumentException("The track does not belong to this project.", nameof(track));
 
-        var placement = new TrackPlacement(track, channel, startQuarterNotes);
+        var placement = new TrackPlacement(track, channel, startQuarterNotes)
+        {
+            PatternStart = patternStart,
+            PatternEnd = patternEnd
+        };
         _placements.Add(placement);
         return placement;
     }
@@ -196,6 +206,55 @@ public class ThirtyDollarProject
     internal double StartMinutes(TrackPlacement placement)
     {
         return placement.StartQuarterNotes / RootTiming.BPM;
+    }
+
+    /// <summary>Where a clip ends in absolute time - at its cut, or with its pattern.</summary>
+    private double EndMinutes(TrackPlacement placement)
+    {
+        return StartMinutes(placement) + placement.LengthQuarterNotes(RootTiming.BPM) / RootTiming.BPM;
+    }
+
+    /// <summary>
+    ///     Where a clip's pattern would start if none of it were cut off the front. Negative for
+    ///     one trimmed by more than it sits into the timeline.
+    /// </summary>
+    private double OriginMinutes(TrackPlacement placement)
+    {
+        return (placement.StartQuarterNotes - placement.PatternStart) / RootTiming.BPM;
+    }
+
+    private ClipWindow WindowOf(TrackPlacement placement)
+    {
+        return new ClipWindow(
+            placement.PatternStart > 0 ? StartMinutes(placement) : double.NegativeInfinity,
+            placement.PatternEnd is { } end
+                ? OriginMinutes(placement) + end / RootTiming.BPM
+                : double.PositiveInfinity);
+    }
+
+    private IEnumerable<(double Minutes, BaseEvent Event)> TimedNotes(TrackPlacement placement,
+        IReadOnlyList<CutPoint>? cuts = null)
+    {
+        return placement.Track.TimedNotes(OriginMinutes(placement), Transpose, cuts, WindowOf(placement));
+    }
+
+    private List<TempoRegion> TempoRegions(TrackPlacement placement)
+    {
+        var regions = placement.Track.TempoRegions(OriginMinutes(placement));
+        if (!placement.IsTrimmed) return regions;
+
+        var window = WindowOf(placement);
+        return
+        [
+            .. regions.Select(region =>
+            {
+                var start = Math.Max(region.StartMinutes, window.Start);
+                return region with
+                {
+                    StartMinutes = start, DurationMinutes = Math.Min(region.EndMinutes, window.End) - start
+                };
+            }).Where(region => region.DurationMinutes > 0)
+        ];
     }
 
     /// <summary>
@@ -247,7 +306,7 @@ public class ThirtyDollarProject
     {
         return _placements
             .Where(placement => placement.Track is WaveTrack)
-            .Select(placement => StartMinutes(placement) + placement.Track.DurationMinutes())
+            .Select(EndMinutes)
             .DefaultIfEmpty(0)
             .Max();
     }
@@ -275,7 +334,9 @@ public class ThirtyDollarProject
         var taken_until = double.NegativeInfinity;
         foreach (var placement in placements.OrderBy(StartMinutes))
         {
-            if (placement.Track is not FaithfulTrack faithful || faithful.Verbatim(Transpose) is not { } block)
+            // A trimmed clip is not the sequence as written, so it goes out unrolled.
+            if (placement.IsTrimmed || placement.Track is not FaithfulTrack faithful ||
+                faithful.Verbatim(Transpose) is not { } block)
                 continue;
 
             var start = StartMinutes(placement);
@@ -326,7 +387,7 @@ public class ThirtyDollarProject
         List<TrackPlacement> placements, IReadOnlyList<CutPoint>? cuts)
     {
         var timed = placements
-            .SelectMany(placement => placement.Track.TimedNotes(StartMinutes(placement), Transpose, cuts)
+            .SelectMany(placement => TimedNotes(placement, cuts)
                 .Select(t => (t.Minutes, t.Event, placement)))
             .ToList();
 
@@ -338,7 +399,7 @@ public class ThirtyDollarProject
         // Their own resumes belong to their own channel and place no cuts, so this pass
         // never needs the list.
         foreach (var placement in _placements.Except(placements))
-            timed.AddRange(placement.Track.TimedNotes(StartMinutes(placement), Transpose)
+            timed.AddRange(TimedNotes(placement)
                 .Where(t => t.Event is IndividualCutEvent)
                 .Select(t => (t.Minutes, t.Event, placement)));
 
@@ -357,7 +418,7 @@ public class ThirtyDollarProject
         var bar = RootTiming.Numerator * (4d / RootTiming.Denominator) / RootTiming.BPM;
         if (bar <= 0 || double.IsNaN(bar)) return null;
 
-        var end = placements.Max(placement => StartMinutes(placement) + placement.Track.DurationMinutes());
+        var end = placements.Max(EndMinutes);
         var times = new List<double>();
         for (var i = 1; i * bar <= end + 1e-12; i++) times.Add(i * bar);
         return times;
@@ -372,7 +433,7 @@ public class ThirtyDollarProject
     private List<TempoRegion> MergedRegions(List<TrackPlacement> placements)
     {
         var tracks = placements
-            .Select(placement => placement.Track.TempoRegions(StartMinutes(placement)))
+            .Select(TempoRegions)
             .ToList();
 
         var bounds = tracks.SelectMany(regions => regions)

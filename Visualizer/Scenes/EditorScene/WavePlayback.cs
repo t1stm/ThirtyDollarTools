@@ -55,14 +55,18 @@ public sealed class WavePlayback(AudioDevice device, ILogger logger, Action<stri
     ///     The clip's start carries <see cref="EditorPlayback.LeadInSeconds" /> because the
     ///     rendered buffer does: a clip at quarter 0 has to sound when a note at quarter 0
     ///     does, which is 0.2 s into the buffer, not at its start.
+    ///     <paramref name="from" /> and <paramref name="to" /> are the clip's cuts, as in
+    ///     <see cref="TrackPlacement.PatternStart" /> and <see cref="TrackPlacement.PatternEnd" />.
     /// </summary>
     public static double? FilePosition(double playerSeconds, double startQuarterNotes, double bpm,
-        double durationSeconds)
+        double durationSeconds, double from = 0, double? to = null)
     {
         if (bpm <= 0 || durationSeconds <= 0) return null;
 
-        var position = playerSeconds - (EditorPlayback.LeadInSeconds + startQuarterNotes / bpm * 60);
-        return position < 0 || position > durationSeconds ? null : position;
+        var into = playerSeconds - (EditorPlayback.LeadInSeconds + startQuarterNotes / bpm * 60);
+        var position = into + from / bpm * 60;
+        var end = to is { } cut ? Math.Min(cut / bpm * 60, durationSeconds) : durationSeconds;
+        return into < 0 || position > end ? null : position;
     }
 
     /// <summary>
@@ -134,7 +138,7 @@ public sealed class WavePlayback(AudioDevice device, ILogger logger, Action<stri
             _seen.Add(placement);
             var clip = ClipFor(placement, file);
             var position = FilePosition(playerSeconds, placement.StartQuarterNotes, project.RootTiming.BPM,
-                file.Seconds);
+                file.Seconds, placement.PatternStart, placement.PatternEnd);
 
             clip.Drive(position, playing && position.HasValue && isChannelAudible(placement.Channel),
                 (float)(wave.Volume / 100) * masterVolume);
